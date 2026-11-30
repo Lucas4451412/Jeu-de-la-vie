@@ -1,0 +1,81 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Segoe UI
+skinparam defaultFontColor #182D41
+skinparam defaultFontSize 15
+skinparam titleFontSize 24
+skinparam titleFontColor #182D41
+skinparam shadowing false
+skinparam ArrowColor #49637C
+skinparam note {
+    BackgroundColor #F0F6FB
+    BorderColor #9AB0C3
+}
+skinparam sequence {
+    ParticipantBorderColor #59738B
+    ParticipantFontColor #182D41
+    LifeLineBorderColor #8CA3B7
+    LifeLineBackgroundColor #EDF7F3
+    GroupBorderColor #9AB0C3
+    GroupBackgroundColor #EEF5FC
+    GroupHeaderFontColor #182D41
+}
+
+title Diagramme de séquence · Une génération
+hide footbox
+
+participant "Appelant\nGraphique ou LancerJeu" as Appelant #EEF5FC
+participant "simulation : Simulation" as Simulation #EDF7F3
+participant "grilleCourante : Grille" as Grille #EDF7F3
+participant "cellule : Cellule" as Cellule #EDF7F3
+participant "etat : EtatCellule" as EtatCellule #EDF7F3
+participant "regle : RegleConway" as Regle #EDF7F3
+
+Appelant -> Simulation : avancer()
+activate Simulation
+opt État EnCours
+    Simulation -> Grille : evoluer(regle, nombreTravailleurs)
+    activate Grille
+
+    group Calculer les états suivants
+        note over Grille, Regle
+            Les plages de lignes lisent la même génération.
+            Plusieurs plages peuvent être calculées en parallèle.
+        end note
+        loop Pour chaque cellule d’une plage
+            Grille -> Cellule : estVivante()
+            Cellule -> EtatCellule : estVivante()
+            Cellule --> Grille : vivante
+            Grille -> Cellule : estObstacle()
+
+            alt Cellule modifiable
+                Grille -> Grille : compterVoisinsVivants(ligne, colonne)
+                Grille -> Regle : determinerEtatSuivant(vivante, voisinsVivants)
+                Regle --> Grille : vivanteEnsuite
+            else Obstacle
+                Grille -> Grille : conserver l’état actuel
+            end
+            Grille -> Grille : stocker l’état suivant et détecter un changement
+        end
+
+        opt Plusieurs tâches lancées
+            Grille -> Grille : récupérer tous les résultats (future.get())
+        end
+    end
+
+    loop Pour chaque cellule
+        Grille -> Cellule : definirVie(vivanteEnsuite)
+    end
+
+    Grille --> Simulation : aChange
+    deactivate Grille
+    Simulation -> Simulation : incrémenter la génération\net actualiser l’état
+    note right of Simulation
+        **Stable** si aucun changement
+        **LimiteAtteinte** si changement et limite atteinte
+        **EnCours** sinon
+    end note
+end
+Simulation --> Appelant
+deactivate Simulation
+@enduml

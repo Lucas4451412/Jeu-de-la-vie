@@ -1,41 +1,97 @@
-# Compilateur et options
-CXX      := g++
-CXXFLAGS := -std=c++17 -Wall -Wextra -Iinclude
+CXXFLAGS ?= -std=c++17 -Wall -Wextra
+THREAD_FLAGS ?= -pthread
+SFML_LIBS ?= -lsfml-graphics -lsfml-window -lsfml-system
 
-# Options pour SFML (décommenter la ligne LDFLAGS quand tu installeras SFML)
-LDFLAGS  :=
-# LDFLAGS  := -lsfml-graphics -lsfml-window -lsfml-system
+ifeq ($(OS),Windows_NT)
+EXEEXT := .exe
 
-# Dossiers et fichiers
-SRC_DIR  := src
-BUILD_DIR:= build
-TARGET   := $(BUILD_DIR)/app
+# Utilise le compilateur livré avec cette installation de SFML 2.6.2.
+SFML_INSTALL := C:/Program Files/SFML-2.6.2
+ifneq ($(wildcard C:/Program\ Files/SFML-2.6.2/SFML-2.6.2/lib/libsfml-graphics.a),)
+SFML_DIR ?= $(SFML_INSTALL)/SFML-2.6.2
+endif
+ifeq ($(SFML_DIR),$(SFML_INSTALL)/SFML-2.6.2)
+ifeq ($(origin CXX),default)
+ifneq ($(wildcard C:/Program\ Files/SFML-2.6.2/mingw64/bin/g++.exe),)
+MINGW_BIN := $(SFML_INSTALL)/mingw64/bin
+CXX := "$(MINGW_BIN)/g++.exe"
+endif
+endif
+endif
 
-# Récupère automatiquement tous les .cpp dans src/ et génère les .o correspondants dans build/
-SRCS     := $(wildcard $(SRC_DIR)/*.cpp)
-OBJS     := $(patsubst $(SRC_DIR)/%.cpp, $(BUILD_DIR)/%.o, $(SRCS))
+# Sélectionne cmd.exe pour le Make natif de MinGW, et sh pour le Make de MSYS2.
+ifneq ($(findstring mingw,$(MAKE_HOST)),)
+SHELL := cmd.exe
+WINDOWS_CMD := 1
+ifneq ($(SFML_DIR),)
+export PATH := $(if $(MINGW_BIN),$(MINGW_BIN);)$(SFML_DIR)/bin;$(PATH)
+endif
+else ifneq ($(SFML_DIR),)
+export PATH := $(if $(MINGW_BIN),$(shell cygpath -u "$(MINGW_BIN)"):)$(shell cygpath -u "$(SFML_DIR)/bin"):$(PATH)
+endif
+endif
 
-# Règle par défaut (lancée avec la commande "make")
+ifneq ($(SFML_DIR),)
+SFML_CPPFLAGS := -I"$(SFML_DIR)/include"
+SFML_LDFLAGS := -L"$(SFML_DIR)/lib"
+endif
+
+BUILD_DIR := build
+TARGET := $(BUILD_DIR)/app$(EXEEXT)
+SOURCES := $(wildcard src/*.cpp Graphique/*.cpp)
+OBJECTS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES))
+TEST_TARGET := $(BUILD_DIR)/test_jeu$(EXEEXT)
+TEST_OBJECTS := $(BUILD_DIR)/tests/test_jeu.o $(addprefix $(BUILD_DIR)/src/,Cellule.o Grille.o RegleEvolution.o Simulation.o lecture_fichier.o)
+
+.PHONY: all run run-console run-graphique test clean
+.DELETE_ON_ERROR:
+
 all: $(TARGET)
 
-# Édition des liens : assemble tous les .o en un exécutable final
-$(TARGET): $(OBJS)
-	$(CXX) $(OBJS) -o $@ $(LDFLAGS)
+$(TARGET): $(OBJECTS)
+	$(CXX) $(LDFLAGS) $^ -o "$@" $(SFML_LDFLAGS) $(SFML_LIBS) $(THREAD_FLAGS) $(LDLIBS)
 
-# Compilation séparée : transforme chaque .cpp en .o dans build/
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+$(TEST_TARGET): $(TEST_OBJECTS)
+	$(CXX) $(LDFLAGS) $^ -o "$@" $(THREAD_FLAGS) $(LDLIBS)
 
-# Crée le dossier build/ s'il n'existe pas encore
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
+$(BUILD_DIR)/src/%.o: src/%.cpp Makefile | $(BUILD_DIR)/src
+	$(CXX) $(CPPFLAGS) -Iinclude -IGraphique $(CXXFLAGS) $(THREAD_FLAGS) -MMD -MP -c "$<" -o "$@"
 
-# Lance le programme directement après compilation ("make run")
+$(BUILD_DIR)/Graphique/%.o: Graphique/%.cpp Makefile | $(BUILD_DIR)/Graphique
+	$(CXX) $(CPPFLAGS) -Iinclude -IGraphique $(SFML_CPPFLAGS) $(CXXFLAGS) -MMD -MP -c "$<" -o "$@"
+
+$(BUILD_DIR)/tests/%.o: tests/%.cpp Makefile | $(BUILD_DIR)/tests
+	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) $(THREAD_FLAGS) -MMD -MP -c "$<" -o "$@"
+
+$(BUILD_DIR)/src $(BUILD_DIR)/Graphique $(BUILD_DIR)/tests: | $(BUILD_DIR)
+
+$(BUILD_DIR) $(BUILD_DIR)/src $(BUILD_DIR)/Graphique $(BUILD_DIR)/tests:
+ifeq ($(WINDOWS_CMD),1)
+	@if not exist "$(subst /,\,$@)" mkdir "$(subst /,\,$@)"
+else
+	mkdir -p "$@"
+endif
+
+ARG_FICHIER := $(if $(strip $(FICHIER)),"$(FICHIER)")
+ARG_ITERATIONS := $(if $(strip $(ITERATIONS)),--iterations "$(ITERATIONS)")
+
 run: all
-	./$(TARGET)
+	"./$(TARGET)" tous $(ARG_FICHIER) $(ARG_ITERATIONS)
 
-# Nettoie tous les fichiers générés ("make clean")
+run-console: $(TARGET)
+	"./$(TARGET)" console $(ARG_FICHIER) $(ARG_ITERATIONS)
+
+run-graphique: $(TARGET)
+	"./$(TARGET)" graphique $(ARG_FICHIER) $(ARG_ITERATIONS)
+
+test: $(TEST_TARGET)
+	"./$(TEST_TARGET)"
+
 clean:
-	rm -rf $(BUILD_DIR)
+ifeq ($(WINDOWS_CMD),1)
+	@if exist "$(BUILD_DIR)" rmdir /s /q "$(BUILD_DIR)"
+else
+	rm -rf "$(BUILD_DIR)"
+endif
 
-.PHONY: all run clean
+-include $(patsubst %.o,%.d,$(sort $(OBJECTS) $(TEST_OBJECTS)))

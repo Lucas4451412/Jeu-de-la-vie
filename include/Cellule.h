@@ -1,3 +1,5 @@
+#pragma once
+
 // Classe abstraite représentant un état possible d'une cellule.
 class EtatCellule {
 public:
@@ -11,16 +13,26 @@ public:
 // Représente une cellule de la grille et permet de gérer son état.
 class Cellule {
 private:
+    friend class Grille;
+
     // Pointeur vers l'objet représentant l'état actuel de la cellule.
     EtatCellule* etat;
+    bool obstacle = false;
+
+    void definirVie(bool vivante);
 
 public:
     Cellule();
     // Renvoie true si la cellule est vivante, sinon false.
     bool estVivante() const;
 
-    // Change l'état de la cellule en lui associant l'objet indiqué.
+    // Change l'état de la cellule si elle est modifiable.
     void definirEtat(EtatCellule* nouvelEtat);
+
+    bool estObstacle() const;
+
+    // Fige l'état actuel ou rend la cellule à nouveau modifiable.
+    void definirObstacle(bool obstacle);
 };
 
 

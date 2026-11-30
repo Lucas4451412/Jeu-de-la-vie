@@ -1,0 +1,2 @@
+Tuffy 1.1 est une police de Thatcher Ulrich placée dans le domaine public.
+Cette copie provient des ressources des exemples de SFML 2.6.2.

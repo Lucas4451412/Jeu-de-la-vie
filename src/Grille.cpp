@@ -1,5 +1,7 @@
 #include "Grille.h"
 #include "RegleEvolution.h"
+#include <algorithm>
+#include <future>
 #include <stdexcept>
 
 
@@ -16,6 +18,10 @@ Grille::Grille(int l, int h) : largeur(l), hauteur(h) {
 
 void Grille::activerModeTorique(bool actif) {
         torique = actif;
+}
+
+bool Grille::estTorique() const {
+    return torique;
 }
 
 // Vérifie que les coordonnées correspondent à une case de la grille.
@@ -110,8 +116,8 @@ const Cellule& Grille::getCellule(int ligne, int colonne) const {
 
 // Change l'état de la cellule et indique si l'opération a réussi.
 bool Grille::definirEtatCellule(int ligne, int colonne, EtatCellule* nouvelEtat) {
-    // Refuse les coordonnées hors grille ou un pointeur nul.
-    if (!positionValide(ligne, colonne) || nouvelEtat == nullptr) {
+    if (!positionValide(ligne, colonne) || nouvelEtat == nullptr ||
+        cellules[ligne][colonne].estObstacle()) {
         return false;
     }
 
@@ -119,34 +125,77 @@ bool Grille::definirEtatCellule(int ligne, int colonne, EtatCellule* nouvelEtat)
     return true;
 }
 
+bool Grille::definirVie(int ligne, int colonne, bool vivante) {
+    if (!positionValide(ligne, colonne) || cellules[ligne][colonne].estObstacle()) {
+        return false;
+    }
 
-void Grille::evoluer(const RegleEvolution& regle) {
+    cellules[ligne][colonne].definirVie(vivante);
+    return true;
+}
+
+bool Grille::definirObstacle(int ligne, int colonne, bool obstacle) {
+    if (!positionValide(ligne, colonne)) {
+        return false;
+    }
+
+    cellules[ligne][colonne].definirObstacle(obstacle);
+    return true;
+}
+
+bool Grille::evoluer(const RegleEvolution& regle, unsigned int nombreTravailleurs) {
     std::vector<std::vector<bool>> etatsSuivants(
         hauteur, std::vector<bool>(largeur)
     );
 
-    // 1. Calculer les prochains états à partir de la grille actuelle.
-    for (int ligne = 0; ligne < hauteur; ++ligne) {
-        for (int colonne = 0; colonne < largeur; colonne += 1) {
-            bool vivante = cellules[ligne][colonne].estVivante();
-            int voisinsVivants = compterVoisinsVivants(ligne, colonne);
+    // Chaque tâche calcule des lignes entières à partir de la génération actuelle.
+    const auto calculerLignes = [this, &regle, &etatsSuivants](int debut, int fin) {
+        bool changement = false;
+        for (int ligne = debut; ligne < fin; ++ligne) {
+            for (int colonne = 0; colonne < largeur; ++colonne) {
+                const Cellule& cellule = cellules[ligne][colonne];
+                const bool vivante = cellule.estVivante();
+                const bool vivanteEnsuite = cellule.estObstacle()
+                    ? vivante
+                    : regle.determinerEtatSuivant(vivante, compterVoisinsVivants(ligne, colonne));
 
-            etatsSuivants[ligne][colonne] = regle.determinerEtatSuivant(vivante, voisinsVivants);
-        }
-    }
-
-    static EtatVivante etatVivant;
-    static EtatMorte etatMort;
-
-    // 2. Appliquer les nouveaux états une fois tous les calculs terminés.
-    for (int ligne = 0; ligne < hauteur; ligne += 1) {
-        for (int colonne = 0; colonne < largeur; colonne += 1) {
-            if (etatsSuivants[ligne][colonne]) {
-                cellules[ligne][colonne].definirEtat(&etatVivant);
-            } 
-            else {
-                cellules[ligne][colonne].definirEtat(&etatMort);
+                etatsSuivants[ligne][colonne] = vivanteEnsuite;
+                changement = changement || (vivanteEnsuite != vivante);
             }
         }
+        return changement;
+    };
+
+    const int nombreTaches = static_cast<int>(
+        std::min(nombreTravailleurs, static_cast<unsigned int>(hauteur))
+    );
+    bool aChange = false;
+    if (nombreTaches <= 1) {
+        aChange = calculerLignes(0, hauteur);
+    } else {
+        std::vector<std::future<bool>> calculs;
+        calculs.reserve(nombreTaches);
+        const int lignesParTache = hauteur / nombreTaches;
+        const int lignesRestantes = hauteur % nombreTaches;
+        int debut = 0;
+        for (int tache = 0; tache < nombreTaches; ++tache) {
+            const int fin = debut + lignesParTache + (tache < lignesRestantes);
+            calculs.push_back(std::async(std::launch::async, calculerLignes, debut, fin));
+            debut = fin;
+        }
+
+        // Attend les résultats et propage les exceptions avant de modifier la grille.
+        for (auto& calcul : calculs) {
+            const bool changement = calcul.get();
+            aChange = aChange || changement;
+        }
     }
+
+    for (int ligne = 0; ligne < hauteur; ++ligne) {
+        for (int colonne = 0; colonne < largeur; ++colonne) {
+            cellules[ligne][colonne].definirVie(etatsSuivants[ligne][colonne]);
+        }
+    }
+
+    return aChange;
 }

@@ -1,0 +1,144 @@
+@startuml
+!pragma layout smetana
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Segoe UI
+skinparam defaultFontColor #182D41
+skinparam defaultFontSize 15
+skinparam titleFontSize 24
+skinparam titleFontColor #182D41
+skinparam shadowing false
+skinparam ArrowColor #49637C
+skinparam classAttributeIconSize 0
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #59738B
+    FontColor #182D41
+    AttributeFontColor #182D41
+}
+skinparam package {
+    BorderColor #9AB0C3
+    FontColor #182D41
+    FontStyle bold
+}
+
+title Diagramme de classes · Jeu de la vie
+hide empty members
+hide circle
+
+class LancerJeu #ECF1F8 {
+    +executer(argc, argv) : int
+    +lancerGraphique(fichier, limite)
+    +lancerConsole(fichier, limite)
+}
+
+package "Interface graphique SFML" #EEF5FC {
+    class Graphique {
+        -enPause : bool
+        -delaiMs : int
+        +lancer(simulation : Simulation&)
+    }
+
+    class VueGrille {
+        +actualiser(grille : const Grille&)
+        +celluleAuPoint(point)
+        +dessiner(cible, pointeur)
+    }
+
+    class PanneauCommandes {
+        +estDisponible() : bool
+        +dessiner(cible, simulation, …)
+    }
+}
+
+package "Modèle du jeu" #EDF7F3 {
+    class Simulation {
+        -limiteGenerations : int
+        -nombreTravailleurs : unsigned int
+        -nombreGenerations : int
+        -etatCourant : Etat
+        +avancer()
+        +redemarrer()
+        +grille() : const Grille&
+        +generation() : int
+        +limite() : int
+        +etat() : Etat
+        +basculerCellule(ligne, colonne) : bool
+        +basculerObstacle(ligne, colonne) : bool
+        +basculerModeTorique()
+        +placerMotif(motif : Motif, ligne, colonne) : bool
+    }
+
+    enum "Simulation::Etat" as EtatSimulation <<enumeration>> {
+        EnCours
+        Stable
+        LimiteAtteinte
+    }
+
+    enum "Simulation::Motif" as MotifSimulation <<enumeration>> {
+        Planeur
+        Clignotant
+        Bloc
+    }
+
+    class Grille {
+        -largeur : int
+        -hauteur : int
+        -torique : bool
+        -compterVoisinsVivants(ligne, colonne) : int
+        +getCellule(ligne, colonne) : const Cellule&
+        +definirVie(ligne, colonne, vivante) : bool
+        +definirObstacle(ligne, colonne, obstacle) : bool
+        +activerModeTorique(actif)
+        +evoluer(regle, nombreTravailleurs) : bool
+    }
+
+    class Cellule {
+        -obstacle : bool
+        +estVivante() : bool
+        +estObstacle() : bool
+        +definirEtat(nouvelEtat : EtatCellule*)
+        +definirObstacle(obstacle : bool)
+    }
+
+    abstract class EtatCellule {
+        {abstract} +estVivante() : bool
+    }
+
+    class EtatVivante {
+        +estVivante() : bool
+    }
+
+    class EtatMorte {
+        +estVivante() : bool
+    }
+
+    abstract class RegleEvolution {
+        {abstract} +determinerEtatSuivant(vivante, voisinsVivants) : bool
+    }
+
+    class RegleConway {
+        +determinerEtatSuivant(vivante, voisinsVivants) : bool
+    }
+}
+
+LancerJeu .left.> Graphique : lance
+LancerJeu ..> Simulation : construit
+LancerJeu ..> RegleConway : instancie
+Graphique .right.> Simulation : pilote
+Graphique ..> VueGrille
+Graphique ..> PanneauCommandes
+VueGrille ..> Grille : affiche
+PanneauCommandes ..> Simulation : consulte
+
+Simulation *-right- "2" Grille : grilleInitiale, grilleCourante
+Simulation --> "1" RegleEvolution : regle (référence const)
+Simulation ..> EtatSimulation
+Simulation ..> MotifSimulation
+Grille ..> RegleEvolution : applique
+Grille *-- "1..*" Cellule : cellules
+Cellule --> "1" EtatCellule : etat (pointeur)
+EtatCellule <|-- EtatVivante
+EtatCellule <|-- EtatMorte
+RegleEvolution <|-- RegleConway
+@enduml

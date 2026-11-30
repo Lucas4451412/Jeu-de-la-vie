@@ -1,0 +1,79 @@
+@startuml
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Segoe UI
+skinparam defaultFontColor #182D41
+skinparam defaultFontSize 15
+skinparam titleFontSize 24
+skinparam titleFontColor #182D41
+skinparam shadowing false
+skinparam ArrowColor #49637C
+skinparam PartitionBorderColor #9AB0C3
+skinparam PartitionFontColor #182D41
+skinparam PartitionFontStyle bold
+skinparam note {
+    BackgroundColor #EEF5FC
+    BorderColor #9AB0C3
+}
+skinparam activity {
+    BackgroundColor #EDF7F3
+    BorderColor #59738B
+    DiamondBackgroundColor #EEF5FC
+    DiamondBorderColor #59738B
+    StartColor #2D536A
+    EndColor #2D536A
+    FontColor #182D41
+    DiamondFontColor #182D41
+}
+
+title Diagramme d’activité · Les deux modes
+
+start
+:Lire et valider le mode, le fichier et la limite;
+if (Lancer le jeu ?) then (oui)
+
+    if (Mode graphique ou tous ?) then (oui)
+        partition "Mode graphique" {
+            :Créer une Simulation depuis le fichier;
+            :Ouvrir la fenêtre SFML hors pause;
+            while (Fenêtre ouverte ?) is (oui)
+                :Traiter les commandes et la fermeture;
+                note right
+                    | **↑ / ↓** | Régler le délai | **T** | Basculer le mode torique |
+                    | **Espace** | Pause ou reprise | **Clic gauche** | Basculer l’état vivant ou mort |
+                    | **N** | Un pas en pause | **Clic droit** | Poser ou retirer un obstacle |
+                    | **R** | Redémarrer | **1 / 2 / 3** | Planeur / clignotant / bloc au pointeur |
+                    Flèches, Espace et N disponibles à l’état EnCours.
+                end note
+                if (Fenêtre encore ouverte ?) then (oui)
+                    if (État EnCours, hors pause\net délai écoulé ?) then (oui)
+                        :Avancer d’une génération\net relancer l’horloge;
+                    else (non)
+                    endif
+                    :Afficher la grille et le statut;
+                    note right
+                        La grille reste à l’écran
+                        lorsque l’évolution s’arrête.
+                    end note
+                else (non)
+                endif
+            endwhile (non)
+        }
+    else (non)
+    endif
+
+    if (Mode console ou tous ?) then (oui)
+        partition "Mode console" {
+            :Créer une Simulation à partir du fichier\navec une grille torique;
+            while (État EnCours ?) is (oui)
+                :Attendre puis avancer d’une génération;
+                :Écrire et afficher la grille obtenue;
+            endwhile (Stable ou\nLimiteAtteinte)
+        }
+    else (non)
+    endif
+    stop
+else (aide ou option invalide)
+    :Afficher l’aide ou le message d’erreur;
+    stop
+endif
+@enduml
