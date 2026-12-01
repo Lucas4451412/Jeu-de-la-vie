@@ -1,37 +1,48 @@
-#include "Vue_grille.h"
+#include "VueGrille.h"
 
 #include <algorithm>
 
 #include <SFML/Graphics/RenderTarget.hpp>
 
-#include "Disposition_graphique.h"
+#include "DispositionGraphique.h"
 #include "Grille.h"
 
+namespace {
+constexpr float retraitMaximal = 1;
+}
+
 VueGrille::VueGrille(const Grille& grille, const sf::FloatRect& emplacement)
-    : largeur(grille.getlargeur()), hauteur(grille.gethauteur()),
+    : largeur(grille.getLargeur()), hauteur(grille.getHauteur()),
       traits(sf::Lines), cellules(sf::Quads) {
     carte.setSize({emplacement.width, emplacement.height});
     carte.setPosition(emplacement.left, emplacement.top);
     carte.setFillColor(Disposition::carte);
     carte.setOutlineColor(Disposition::bordure);
-    carte.setOutlineThickness(1.f);
+    carte.setOutlineThickness(1);
 
-    const float margeInterne = 18.f;
-    tailleCase = std::min((emplacement.width - 2 * margeInterne) / largeur,
-                         (emplacement.height - 2 * margeInterne) / hauteur);
+    const float margeInterne = 18;
+    const float largeurDisponible = emplacement.width - 2 * margeInterne;
+    const float hauteurDisponible = emplacement.height - 2 * margeInterne;
+    // Une case carrée doit tenir dans les deux dimensions. On retient la plus petite valeur.
+    const float coteSelonLargeur = largeurDisponible / largeur;
+    const float coteSelonHauteur = hauteurDisponible / hauteur;
+    tailleCase = std::min(coteSelonLargeur, coteSelonHauteur);
     const float largeurPlateau = largeur * tailleCase;
     const float hauteurPlateau = hauteur * tailleCase;
-    plateau = sf::FloatRect(emplacement.left + (emplacement.width - largeurPlateau) / 2.f,
-                            emplacement.top + (emplacement.height - hauteurPlateau) / 2.f,
-                            largeurPlateau, hauteurPlateau);
+
+    // Le centrage partage l'espace libre en deux marges égales sur chaque axe.
+    const float gauchePlateau = emplacement.left + (emplacement.width - largeurPlateau) / 2;
+    const float hautPlateau = emplacement.top + (emplacement.height - hauteurPlateau) / 2;
+    plateau = sf::FloatRect(gauchePlateau, hautPlateau, largeurPlateau, hauteurPlateau);
     fond.setSize({plateau.width, plateau.height});
     fond.setPosition(plateau.left, plateau.top);
     fond.setFillColor(Disposition::plateau);
     fond.setOutlineColor(Disposition::traitGrille);
-    fond.setOutlineThickness(1.f);
+    fond.setOutlineThickness(1);
 
-    // Les lignes restent lisibles tant que les cases sont assez grandes.
-    if (tailleCase >= 7.f) {
+    // Sans assez de place, les traits masqueraient les cellules. Chaque trait a deux extrémités.
+    const float tailleMinimaleAvecTraits = 7;
+    if (tailleCase >= tailleMinimaleAvecTraits) {
         for (int colonne = 1; colonne < largeur; ++colonne) {
             const float x = plateau.left + colonne * tailleCase;
             traits.append(sf::Vertex({x, plateau.top}, Disposition::traitGrille));
@@ -46,26 +57,38 @@ VueGrille::VueGrille(const Grille& grille, const sf::FloatRect& emplacement)
     actualiser(grille);
 }
 
+// Reconstruit le lot de quadrilatères et son compteur depuis la grille courante.
 void VueGrille::actualiser(const Grille& grille) {
     cellules.clear();
     vivantes = 0;
-    const float retrait = std::min(1.f, tailleCase / 8.f);
+    // Le retrait diminue avec la taille des cases pour garder une surface colorée visible.
+    const float retrait = std::min(retraitMaximal, tailleCase / 8);
     for (int ligne = 0; ligne < hauteur; ++ligne) {
         for (int colonne = 0; colonne < largeur; ++colonne) {
             const Cellule& cellule = grille.getCellule(ligne, colonne);
             const bool vivante = cellule.estVivante();
-            vivantes += vivante;
-            if (!vivante && !cellule.estObstacle()) {
+            const bool obstacle = cellule.estObstacle();
+            // Le compteur inclut les obstacles vivants. Une case morte libre laisse voir le plateau.
+            if (vivante) {
+                ++vivantes;
+            }
+            if (!vivante && !obstacle) {
                 continue;
             }
 
-            const sf::Color couleur = cellule.estObstacle()
-                ? (vivante ? Disposition::obstacleVivant : Disposition::obstacleMort)
-                : Disposition::vivante;
+            // La couleur combine la présence d’un obstacle et l’état vivant de la case.
+            sf::Color couleur = Disposition::vivante;
+            if (obstacle && vivante) {
+                couleur = Disposition::obstacleVivant;
+            } else if (obstacle) {
+                couleur = Disposition::obstacleMort;
+            }
+            // La colonne fixe x et la ligne fixe y depuis le coin supérieur gauche du plateau.
             const float gauche = plateau.left + colonne * tailleCase + retrait;
             const float haut = plateau.top + ligne * tailleCase + retrait;
-            const float droite = gauche + tailleCase - 2.f * retrait;
-            const float bas = haut + tailleCase - 2.f * retrait;
+            const float droite = gauche + tailleCase - 2 * retrait;
+            const float bas = haut + tailleCase - 2 * retrait;
+            // Quatre sommets forment un quadrilatère dans le lot dessiné en un seul appel.
             cellules.append(sf::Vertex({gauche, haut}, couleur));
             cellules.append(sf::Vertex({droite, haut}, couleur));
             cellules.append(sf::Vertex({droite, bas}, couleur));
@@ -75,28 +98,40 @@ void VueGrille::actualiser(const Grille& grille) {
 }
 
 void VueGrille::dessiner(sf::RenderTarget& cible, sf::Vector2f pointeur) const {
+    // Les fonds et le quadrillage précèdent les cellules, puis le cadre de survol se superpose.
     cible.draw(carte);
     cible.draw(fond);
     cible.draw(traits);
     cible.draw(cellules);
 
-    if (const auto caseSurvolee = celluleAuPoint(pointeur)) {
-        sf::RectangleShape cadre({tailleCase, tailleCase});
-        cadre.setPosition(plateau.left + caseSurvolee->x * tailleCase,
-                          plateau.top + caseSurvolee->y * tailleCase);
-        cadre.setFillColor(sf::Color::Transparent);
-        cadre.setOutlineColor(Disposition::texte);
-        cadre.setOutlineThickness(-std::min(1.f, tailleCase / 8.f));
-        cible.draw(cadre);
+    const std::optional<sf::Vector2i> caseSurvolee = celluleAuPoint(pointeur);
+    if (!caseSurvolee) {
+        return;
     }
+    // L'indice est multiplié par le côté de la case pour retrouver sa position.
+    const float gaucheCase = plateau.left + caseSurvolee->x * tailleCase;
+    const float hautCase = plateau.top + caseSurvolee->y * tailleCase;
+    sf::RectangleShape cadre({tailleCase, tailleCase});
+    cadre.setPosition(gaucheCase, hautCase);
+    cadre.setFillColor(sf::Color::Transparent);
+    cadre.setOutlineColor(Disposition::texte);
+    // Une épaisseur négative trace la bordure à l’intérieur de la case.
+    cadre.setOutlineThickness(-std::min(retraitMaximal, tailleCase / 8));
+    cible.draw(cadre);
 }
 
 std::optional<sf::Vector2i> VueGrille::celluleAuPoint(sf::Vector2f point) const {
+    // Les marges de la carte restent hors de la zone de sélection.
     if (!plateau.contains(point)) {
         return std::nullopt;
     }
-    const int colonne = static_cast<int>((point.x - plateau.left) / tailleCase);
-    const int ligne = static_cast<int>((point.y - plateau.top) / tailleCase);
+    // Mesure la distance du pointeur depuis le coin du plateau, puis l'exprime en cases.
+    const float distanceX = point.x - plateau.left;
+    const float distanceY = point.y - plateau.top;
+    // La conversion en int garde la partie entière. Par exemple, 2,7 donne l'indice 2.
+    const int colonne = static_cast<int>(distanceX / tailleCase);
+    const int ligne = static_cast<int>(distanceY / tailleCase);
+    // Borne les indices au dernier rang pour absorber les arrondis près du bord.
     return sf::Vector2i(std::min(colonne, largeur - 1), std::min(ligne, hauteur - 1));
 }
 

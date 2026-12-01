@@ -13,12 +13,16 @@ public:
 // Représente une cellule de la grille et permet de gérer son état.
 class Cellule {
 private:
+    // Autorise la grille à appeler definirVie pour choisir l'état d'une cellule.
     friend class Grille;
 
     // Pointeur vers l'objet représentant l'état actuel de la cellule.
+    // L'appelant garde en vie tout état personnalisé associé à ce pointeur.
     EtatCellule* etat;
+    // Le drapeau de gel est indépendant de l'état vivant ou mort.
     bool obstacle = false;
 
+    // Associe le pointeur à l'un des deux objets d'état partagés.
     void definirVie(bool vivante);
 
 public:

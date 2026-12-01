@@ -1,40 +1,44 @@
-#include "Generation_graph.h"
+#include "GenerationGraph.h"
 
 #include <algorithm>
+#include <optional>
 
 #include <SFML/Graphics.hpp>
 
-#include "Disposition_graphique.h"
-#include "Panneau_commandes.h"
+#include "DispositionGraphique.h"
+#include "PanneauCommandes.h"
 #include "Simulation.h"
-#include "Vue_grille.h"
+#include "VueGrille.h"
 
 void Graphique::lancer(Simulation& simulation) {
     enPause = false;
-    delaiMs = 500;
+    delaiMs = delaiInitialMs;
     message.clear();
 
-    const sf::VideoMode bureau = sf::VideoMode::getDesktopMode();
-    const float facteur = std::min({1.f, bureau.width * 0.9f / Disposition::largeur,
-                                    bureau.height * 0.85f / Disposition::hauteur});
-    sf::RenderWindow fenetre(
-        sf::VideoMode(static_cast<unsigned int>(Disposition::largeur * facteur),
-                      static_cast<unsigned int>(Disposition::hauteur * facteur)),
-        titre(simulation)
-    );
+    // Utilise la résolution de l'écran. adapterVue centre ensuite le dessin.
+    const sf::VideoMode modeEcran = sf::VideoMode::getDesktopMode();
+    std::wstring titreCourant = titre(simulation);
+    sf::RenderWindow fenetre(modeEcran, titreCourant, sf::Style::Fullscreen);
+    // La cadence d’affichage et le délai entre générations sont indépendants.
     fenetre.setFramerateLimit(60);
+    // Une pression déclenche une seule commande, même si la touche reste enfoncée.
     fenetre.setKeyRepeatEnabled(false);
     adapterVue(fenetre);
 
+    // En cas d’échec du chargement de la police, la grille bénéficie de la place du panneau.
     const PanneauCommandes panneau;
-    const sf::FloatRect surface = panneau.estDisponible()
-        ? Disposition::carteGrille
-        : sf::FloatRect(24.f, 24.f, Disposition::largeur - 48.f, Disposition::hauteur - 48.f);
-    VueGrille vue(simulation.grille(), surface);
+    sf::FloatRect emplacementGrille = Disposition::carteGrille;
+    if (!panneau.estDisponible()) {
+        const float marge = 24;
+        const float largeurDisponible = Disposition::largeur - 2 * marge;
+        const float hauteurDisponible = Disposition::hauteur - 2 * marge;
+        emplacementGrille = sf::FloatRect(marge, marge, largeurDisponible, hauteurDisponible);
+    }
+    VueGrille vue(simulation.grille(), emplacementGrille);
     sf::Clock horloge;
-    std::wstring titreCourant = titre(simulation);
 
     while (fenetre.isOpen()) {
+        // Traite les événements avant le calcul et le dessin, notamment la fermeture.
         sf::Event evenement;
         while (fenetre.isOpen() && fenetre.pollEvent(evenement)) {
             traiterEvenement(fenetre, evenement, simulation, vue, horloge);
@@ -43,8 +47,10 @@ void Graphique::lancer(Simulation& simulation) {
             break;
         }
 
-        if (!enPause && simulation.etat() == Simulation::Etat::EnCours &&
-            horloge.getElapsedTime() >= sf::milliseconds(delaiMs)) {
+        // À l’échéance du délai, calcule un pas automatique puis actualise les cellules à dessiner.
+        // Le délai suivant commence après cette mise à jour.
+        const bool avanceAutomatique = !enPause && simulation.etat() == Simulation::Etat::EnCours;
+        if (avanceAutomatique && horloge.getElapsedTime() >= sf::milliseconds(delaiMs)) {
             simulation.avancer();
             vue.actualiser(simulation.grille());
             horloge.restart();
@@ -56,8 +62,12 @@ void Graphique::lancer(Simulation& simulation) {
             titreCourant = nouveauTitre;
         }
 
+        // La fenêtre continue de présenter la grille en pause et après la dernière génération.
         fenetre.clear(Disposition::fond);
-        const sf::Vector2f pointeur = fenetre.mapPixelToCoords(sf::Mouse::getPosition(fenetre));
+        // La vue active convertit les pixels du pointeur dans le repère de dessin.
+        // Le survol désigne ainsi la case affichée, y compris après un redimensionnement.
+        const sf::Vector2i pointeurEnPixels = sf::Mouse::getPosition(fenetre);
+        const sf::Vector2f pointeur = fenetre.mapPixelToCoords(pointeurEnPixels);
         vue.dessiner(fenetre, pointeur);
         panneau.dessiner(fenetre, simulation, vue.nombreVivantes(), delaiMs, enPause, message);
         fenetre.display();
@@ -65,45 +75,58 @@ void Graphique::lancer(Simulation& simulation) {
 }
 
 void Graphique::adapterVue(sf::RenderWindow& fenetre) {
-    const sf::Vector2u taille = fenetre.getSize();
-    if (taille.x == 0 || taille.y == 0) {
+    const sf::Vector2u tailleFenetre = fenetre.getSize();
+    if (tailleFenetre.x == 0 || tailleFenetre.y == 0) {
         return;
     }
 
-    const float ratioFenetre = static_cast<float>(taille.x) / taille.y;
-    const float ratioContenu = Disposition::largeur / Disposition::hauteur;
-    sf::FloatRect viewport(0.f, 0.f, 1.f, 1.f);
-    // Centre la vue avec une marge si la fenêtre est redimensionnée.
-    if (ratioFenetre > ratioContenu) {
-        viewport.width = ratioContenu / ratioFenetre;
-        viewport.left = (1.f - viewport.width) / 2.f;
+    // Compare les rapports largeur sur hauteur dans les deux repères.
+    const float rapportFenetre = static_cast<float>(tailleFenetre.x) / tailleFenetre.y;
+    const float rapportContenu = Disposition::largeur / Disposition::hauteur;
+    // La zone de dessin utilise 1 pour la largeur ou la hauteur entière de la fenêtre.
+    sf::FloatRect zoneDessin(0, 0, 1, 1);
+    // Partage l’espace libre en deux marges pour afficher des cases carrées.
+    if (rapportFenetre > rapportContenu) {
+        zoneDessin.width = rapportContenu / rapportFenetre;
+        zoneDessin.left = (1 - zoneDessin.width) / 2;
     } else {
-        viewport.height = ratioFenetre / ratioContenu;
-        viewport.top = (1.f - viewport.height) / 2.f;
+        zoneDessin.height = rapportFenetre / rapportContenu;
+        zoneDessin.top = (1 - zoneDessin.height) / 2;
     }
-    sf::View vue(sf::FloatRect(0.f, 0.f, Disposition::largeur, Disposition::hauteur));
-    vue.setViewport(viewport);
-    fenetre.setView(vue);
+    // SFML projette le rectangle logique dans cette zone pour le dessin et la souris.
+    const sf::FloatRect repereLogique(0, 0, Disposition::largeur, Disposition::hauteur);
+    sf::View vueLogique(repereLogique);
+    vueLogique.setViewport(zoneDessin);
+    fenetre.setView(vueLogique);
 }
 
 void Graphique::traiterEvenement(sf::RenderWindow& fenetre, const sf::Event& evenement,
                                  Simulation& simulation, VueGrille& vue, sf::Clock& horloge) {
-    if (evenement.type == sf::Event::Closed) {
-        fenetre.close();
-        return;
+    bool vueAActualiser = false;
+    switch (evenement.type) {
+        case sf::Event::Closed:
+            fenetre.close();
+            return;
+        case sf::Event::Resized:
+            adapterVue(fenetre);
+            return;
+        case sf::Event::KeyPressed:
+            // Échap peut fermer la fenêtre à tout moment, même après l'arrêt de la simulation.
+            if (evenement.key.code == sf::Keyboard::Escape) {
+                fenetre.close();
+                return;
+            }
+            vueAActualiser = traiterTouche(fenetre, evenement, simulation, vue, horloge);
+            break;
+        case sf::Event::MouseButtonPressed:
+            vueAActualiser = traiterClic(fenetre, evenement, simulation, vue);
+            break;
+        default:
+            return;
     }
-    if (evenement.type == sf::Event::Resized) {
-        adapterVue(fenetre);
-        return;
-    }
-
-    bool grilleModifiee = false;
-    if (evenement.type == sf::Event::KeyPressed) {
-        grilleModifiee = traiterTouche(fenetre, evenement, simulation, vue, horloge);
-    } else if (evenement.type == sf::Event::MouseButtonPressed) {
-        grilleModifiee = traiterClic(fenetre, evenement, simulation, vue);
-    }
-    if (grilleModifiee) {
+    // Les commandes qui demandent une actualisation repartent sur un délai complet
+    // avant le prochain pas automatique.
+    if (vueAActualiser) {
         vue.actualiser(simulation.grille());
         horloge.restart();
     }
@@ -112,39 +135,49 @@ void Graphique::traiterEvenement(sf::RenderWindow& fenetre, const sf::Event& eve
 bool Graphique::traiterTouche(const sf::RenderWindow& fenetre, const sf::Event& evenement,
                               Simulation& simulation, const VueGrille& vue, sf::Clock& horloge) {
     message.clear();
-    const bool enCours = simulation.etat() == Simulation::Etat::EnCours;
+    // Une simulation peut être EnCours pendant que l’interface est en pause.
+    const bool simulationEnCours = simulation.etat() == Simulation::Etat::EnCours;
+    const int delaiMinimalMs = 50;
+    const int delaiMaximalMs = 2000;
+    const int variationDelaiMs = 50;
     Simulation::Motif motif;
 
     switch (evenement.key.code) {
+        // Les flèches ajustent le délai entre 50 et 2 000 ms par pas de 50 ms.
         case sf::Keyboard::Up:
-            if (enCours) {
-                delaiMs = std::max(50, delaiMs - 50);
+            if (simulationEnCours) {
+                delaiMs = std::max(delaiMinimalMs, delaiMs - variationDelaiMs);
             }
             return false;
         case sf::Keyboard::Down:
-            if (enCours) {
-                delaiMs = std::min(2000, delaiMs + 50);
+            if (simulationEnCours) {
+                delaiMs = std::min(delaiMaximalMs, delaiMs + variationDelaiMs);
             }
             return false;
+        // Après une reprise, le premier pas automatique attend un délai complet.
         case sf::Keyboard::Space:
-            if (enCours) {
+            if (simulationEnCours) {
                 enPause = !enPause;
                 horloge.restart();
             }
             return false;
+        // N exécute une génération si la simulation est en cours et mise en pause.
         case sf::Keyboard::N:
-            if (enCours && enPause) {
+            if (simulationEnCours && enPause) {
                 simulation.avancer();
                 return true;
             }
             return false;
+        // R restaure la grille initiale et retire la pause.
         case sf::Keyboard::R:
             simulation.redemarrer();
             enPause = false;
             return true;
+        // En mode torique, le comptage des voisines se poursuit sur le bord opposé.
         case sf::Keyboard::T:
             simulation.basculerModeTorique();
             return true;
+        // La rangée numérique et le pavé numérique sélectionnent les mêmes motifs.
         case sf::Keyboard::Num1:
         case sf::Keyboard::Numpad1:
             motif = Simulation::Motif::Planeur;
@@ -161,12 +194,18 @@ bool Graphique::traiterTouche(const sf::RenderWindow& fenetre, const sf::Event& 
             return false;
     }
 
-    const auto cellule = vue.celluleAuPoint(fenetre.mapPixelToCoords(sf::Mouse::getPosition(fenetre)));
-    if (!cellule) {
+    // Seules les touches de motif arrivent ici. La position actuelle choisit la case de départ.
+    const sf::Vector2i pointeurEnPixels = sf::Mouse::getPosition(fenetre);
+    const sf::Vector2f pointeur = fenetre.mapPixelToCoords(pointeurEnPixels);
+    const std::optional<sf::Vector2i> caseVisee = vue.celluleAuPoint(pointeur);
+    if (!caseVisee) {
         message = L"Place le pointeur sur la grille pour insérer un motif.";
         return false;
     }
-    if (!simulation.placerMotif(motif, cellule->y, cellule->x)) {
+    // Le modèle valide l’emprise du motif et les obstacles avant de l’appliquer.
+    const int ligne = caseVisee->y;
+    const int colonne = caseVisee->x;
+    if (!simulation.placerMotif(motif, ligne, colonne)) {
         message = L"Le motif déborde ou recouvre un obstacle.";
         return false;
     }
@@ -175,20 +214,26 @@ bool Graphique::traiterTouche(const sf::RenderWindow& fenetre, const sf::Event& 
 
 bool Graphique::traiterClic(const sf::RenderWindow& fenetre, const sf::Event& evenement,
                             Simulation& simulation, const VueGrille& vue) {
+    // La vue active convertit les pixels enregistrés lors du clic
+    // avant de rechercher la case correspondante dans le plateau.
     const sf::Event::MouseButtonEvent& clic = evenement.mouseButton;
-    const sf::Vector2f position = fenetre.mapPixelToCoords({clic.x, clic.y});
-    const auto cellule = vue.celluleAuPoint(position);
-    if (!cellule) {
+    const sf::Vector2i positionEnPixels(clic.x, clic.y);
+    const sf::Vector2f position = fenetre.mapPixelToCoords(positionEnPixels);
+    const std::optional<sf::Vector2i> caseVisee = vue.celluleAuPoint(position);
+    if (!caseVisee) {
         return false;
     }
 
     message.clear();
     // Dans sf::Vector2i, x désigne la colonne et y la ligne.
+    const int ligne = caseVisee->y;
+    const int colonne = caseVisee->x;
+    // Le clic droit fige ou libère la case. Le gauche bascule l’état d’une case libre.
     if (clic.button == sf::Mouse::Right) {
-        return simulation.basculerObstacle(cellule->y, cellule->x);
+        return simulation.basculerObstacle(ligne, colonne);
     }
     if (clic.button == sf::Mouse::Left) {
-        if (simulation.basculerCellule(cellule->y, cellule->x)) {
+        if (simulation.basculerCellule(ligne, colonne)) {
             return true;
         }
         message = L"Cette cellule est figée. Libère-la avec le clic droit.";
@@ -197,6 +242,7 @@ bool Graphique::traiterClic(const sf::RenderWindow& fenetre, const sf::Event& ev
 }
 
 std::wstring Graphique::titre(const Simulation& simulation) const {
+    // La fin de la simulation prime sur l’indicateur de pause.
     if (simulation.etat() != Simulation::Etat::EnCours) {
         return L"Jeu de la vie - Simulation terminée";
     }

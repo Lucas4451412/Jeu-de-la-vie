@@ -1,4 +1,4 @@
-#include "lecture_fichier.h"
+#include "LectureFichier.h"
 
 #include <fstream>
 #include <iostream>
@@ -48,8 +48,8 @@ void afficherGrille(const Grille& grille) {
     const char* fondVivant = "\x1b[102m"; // Vert clair
     const char* fondMort   = "\x1b[100m"; // Gris foncé
 
-    for (int ligne = 0; ligne < grille.gethauteur(); ++ligne) {
-        for (int colonne = 0; colonne < grille.getlargeur(); ++colonne) {
+    for (int ligne = 0; ligne < grille.getHauteur(); ++ligne) {
+        for (int colonne = 0; colonne < grille.getLargeur(); ++colonne) {
             bool vivante = grille.getCellule(ligne, colonne).estVivante();
             std::cout << (vivante ? fondVivant : fondMort) << "  ";
         }
@@ -70,11 +70,11 @@ void ecrireGrille(const std::string& nomFichier, const Grille& grille) {
     }
 
     // Écrit les dimensions dans l'ordre attendu par lireGrille().
-    fichier << grille.gethauteur() << ' ' << grille.getlargeur() << '\n';
+    fichier << grille.getHauteur() << ' ' << grille.getLargeur() << '\n';
 
     // Écrit un 0 ou un 1 par cellule, avec des espaces entre les valeurs.
-    for (int ligne = 0; ligne < grille.gethauteur(); ++ligne) {
-        for (int colonne = 0; colonne < grille.getlargeur(); ++colonne) {
+    for (int ligne = 0; ligne < grille.getHauteur(); ++ligne) {
+        for (int colonne = 0; colonne < grille.getLargeur(); ++colonne) {
             fichier << grille.getCellule(ligne, colonne).estVivante() << ' ';
         }
         fichier << '\n';

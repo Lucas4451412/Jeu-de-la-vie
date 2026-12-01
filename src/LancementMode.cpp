@@ -1,20 +1,17 @@
-#include "Lancement_mode.h"
+#include "LancementMode.h"
 
-#include <algorithm>
 #include <charconv>
 #include <chrono>
-#include <cstddef>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
-#include <string_view>
 #include <thread>
 #include <utility>
 
-#include "Generation_graph.h"
+#include "GenerationGraph.h"
 #include "RegleEvolution.h"
 #include "Simulation.h"
-#include "lecture_fichier.h"
+#include "LectureFichier.h"
 
 int LancerJeu::executer(int argc, char* argv[]) {
     try {
@@ -23,6 +20,7 @@ int LancerJeu::executer(int argc, char* argv[]) {
             afficherAide();
             return 0;
         }
+        // En mode « tous », la console démarre après la fermeture de la fenêtre.
         if (options.mode == "tous" || options.mode == "graphique") {
             lancerGraphique(options.fichier, options.limite);
         }
@@ -30,6 +28,7 @@ int LancerJeu::executer(int argc, char* argv[]) {
             lancerConsole(options.fichier, options.limite);
         }
     } catch (const std::exception& erreur) {
+        // Les erreurs d'arguments, de lecture ou de simulation remontent jusqu'ici.
         std::cerr << erreur.what() << '\n';
         return 1;
     }
@@ -38,34 +37,34 @@ int LancerJeu::executer(int argc, char* argv[]) {
 
 LancerJeu::Options LancerJeu::lireOptions(int argc, char* argv[]) {
     Options options;
+    // argv[0] est le nom du programme. Le mode, s'il est donné, est dans argv[1].
     if (argc < 2) {
         return options;
     }
 
-    const std::string_view premier(argv[1]);
-    if (premier == "--help" || premier == "-h") {
+    const std::string mode = argv[1];
+    if (mode == "--help" || mode == "-h") {
         options.aide = true;
         return options;
     }
-    if (premier != "graphique" && premier != "console" && premier != "tous") {
-        throw std::invalid_argument("Choisis graphique, console ou tous comme mode. Utilise --help pour l'aide.");
+    const bool modeReconnu = mode == "graphique" || mode == "console" || mode == "tous";
+    if (!modeReconnu) {
+        throw std::invalid_argument("Choisis graphique, console ou tous comme mode");
     }
-    options.mode = premier;
+    options.mode = mode;
 
+    // Les arguments suivants peuvent préciser un fichier et une limite, dans les deux ordres.
     bool fichierFourni = false;
     bool limiteFournie = false;
     for (int i = 2; i < argc; ++i) {
-        const std::string_view argument(argv[i]);
+        const std::string argument = argv[i];
         if (argument == "--iterations") {
             if (limiteFournie || i + 1 >= argc) {
                 throw std::invalid_argument("Indique une seule limite entière après --iterations.");
             }
-            const std::string_view valeur(argv[++i]);
-            const auto fin = valeur.data() + valeur.size();
-            const auto resultat = std::from_chars(valeur.data(), fin, options.limite);
-            if (resultat.ec != std::errc{} || resultat.ptr != fin || options.limite < 0) {
-                throw std::invalid_argument("La limite doit être un entier positif ou nul.");
-            }
+            // L'argument suivant est la valeur de l'option. On le consomme dans ce tour.
+            ++i;
+            options.limite = lireLimiteIterations(argv[i]);
             limiteFournie = true;
         } else if (fichierFourni) {
             throw std::invalid_argument("Indique un seul fichier de grille. Utilise --help pour l'aide.");
@@ -77,33 +76,39 @@ LancerJeu::Options LancerJeu::lireOptions(int argc, char* argv[]) {
     return options;
 }
 
+int LancerJeu::lireLimiteIterations(const std::string& texte) {
+    int limite = 0;
+    // from_chars lit les caractères entre le début du texte et la borne de fin exclue.
+    const char* debut = texte.data();
+    const char* fin = debut + texte.size();
+    const auto conversion = std::from_chars(debut, fin, limite);
+    // La lecture doit réussir et atteindre la fin. Ainsi, «12abc» est refusé.
+    const bool nombreComplet = conversion.ec == std::errc{} && conversion.ptr == fin;
+    if (!nombreComplet || limite < 0) {
+        throw std::invalid_argument("La limite doit être un entier positif ou nul.");
+    }
+    return limite;
+}
+
 void LancerJeu::afficherAide() {
     std::cout << "app [graphique|console|tous] [fichier] [--iterations N]\n"
               << "Par défaut, les deux modes utilisent Grille/grille.txt avec une limite de "
               << limiteParDefaut << " générations.\n"
-              << "Avec GNU Make, utilise FICHIER pour la grille et ITERATIONS pour la limite.\n";
-}
-
-unsigned int LancerJeu::choisirNombreTravailleurs(const Grille& grille) {
-    const auto nombreCellules = static_cast<std::size_t>(grille.getlargeur()) * grille.gethauteur();
-    // Sur une petite grille, lancer les tâches coûte plus cher que le calcul.
-    if (nombreCellules < 16'384) {
-        return 1;
-    }
-    return std::clamp(std::thread::hardware_concurrency(), 1u, 8u);
+              << "Utilise FICHIER pour la grille et ITERATIONS pour la limite.\n";
 }
 
 void LancerJeu::lancerGraphique(const std::string& nomFichier, int limite) {
     Grille grille = lireGrille(nomFichier);
     RegleConway regle;
-    const unsigned int travailleurs = choisirNombreTravailleurs(grille);
-    Simulation simulation(std::move(grille), regle, limite, travailleurs);
+    // La simulation garde une référence vers regle, créée avant elle dans cette fonction.
+    // std::move transmet le tableau de grille à la simulation en évitant une copie supplémentaire.
+    Simulation simulation(std::move(grille), regle, limite);
     Graphique graphique;
     graphique.lancer(simulation);
 }
 
 void LancerJeu::lancerConsole(const std::string& nomFichier, int limite) {
-    const auto delai = std::chrono::milliseconds(500);
+    const std::chrono::milliseconds delai(500);
 
     // Charge la grille de départ depuis le fichier.
     Grille grille = lireGrille(nomFichier);
@@ -113,15 +118,15 @@ void LancerJeu::lancerConsole(const std::string& nomFichier, int limite) {
 
     // Utilise les règles du jeu de la vie de Conway.
     RegleConway regle;
-    const unsigned int travailleurs = choisirNombreTravailleurs(grille);
-    Simulation simulation(std::move(grille), regle, limite, travailleurs);
+    Simulation simulation(std::move(grille), regle, limite);
 
+    // La simulation décide si un autre pas est possible, comme dans le mode graphique.
     while (simulation.etat() == Simulation::Etat::EnCours) {
         // Attend une demi-seconde avant de calculer la génération suivante.
         std::this_thread::sleep_for(delai);
         simulation.avancer();
 
-        // Remplace le contenu de grille.txt par la nouvelle grille.
+        // Enregistre la génération calculée dans le fichier fourni.
         ecrireGrille(nomFichier, simulation.grille());
 
         // Efface le terminal et replace le curseur en haut à gauche.

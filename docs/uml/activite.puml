@@ -26,11 +26,13 @@ skinparam activity {
 }
 
 title Diagramme d’activité · Les deux modes
-
+' if représente une décision. while représente une action répétée tant que sa condition est vraie.
+' Un premier choix distingue l'exécution du jeu de l'aide ou d'une erreur d'arguments.
 start
 :Lire et valider le mode, le fichier et la limite;
 if (Lancer le jeu ?) then (oui)
 
+    ' En mode tous, le parcours commence par la boucle de la fenêtre.
     if (Mode graphique ou tous ?) then (oui)
         partition "Mode graphique" {
             :Créer une Simulation depuis le fichier;
@@ -44,6 +46,7 @@ if (Lancer le jeu ?) then (oui)
                     | **R** | Redémarrer | **1 / 2 / 3** | Planeur / clignotant / bloc au pointeur |
                     Flèches, Espace et N disponibles à l’état EnCours.
                 end note
+                ' La fenêtre peut continuer à se redessiner après le dernier pas du moteur.
                 if (Fenêtre encore ouverte ?) then (oui)
                     if (État EnCours, hors pause\net délai écoulé ?) then (oui)
                         :Avancer d’une génération\net relancer l’horloge;
@@ -61,6 +64,7 @@ if (Lancer le jeu ?) then (oui)
     else (non)
     endif
 
+    ' La console repart du fichier et avance jusqu'à la stabilité ou jusqu'à la limite.
     if (Mode console ou tous ?) then (oui)
         partition "Mode console" {
             :Créer une Simulation à partir du fichier\navec une grille torique;

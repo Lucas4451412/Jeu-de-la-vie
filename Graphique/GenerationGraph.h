@@ -11,6 +11,7 @@ namespace sf {
     class RenderWindow;
 }
 
+// La boucle SFML relie les commandes de l’utilisateur à la simulation et au rendu.
 class Graphique {
 public:
     void lancer(Simulation& simulation);
@@ -19,13 +20,16 @@ private:
     static void adapterVue(sf::RenderWindow& fenetre);
     void traiterEvenement(sf::RenderWindow& fenetre, const sf::Event& evenement,
                          Simulation& simulation, VueGrille& vue, sf::Clock& horloge);
+    // Les deux méthodes renvoient true si la commande demande une actualisation de la grille.
     bool traiterTouche(const sf::RenderWindow& fenetre, const sf::Event& evenement,
                        Simulation& simulation, const VueGrille& vue, sf::Clock& horloge);
     bool traiterClic(const sf::RenderWindow& fenetre, const sf::Event& evenement,
                      Simulation& simulation, const VueGrille& vue);
     std::wstring titre(const Simulation& simulation) const;
 
+    // Ces réglages contrôlent le rythme des générations depuis l’interface.
+    static constexpr int delaiInitialMs = 500;
     bool enPause = false;
-    int delaiMs = 500;
+    int delaiMs = delaiInitialMs;
     std::wstring message;
 };

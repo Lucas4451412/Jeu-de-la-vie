@@ -1,16 +1,18 @@
 #include "Simulation.h"
 
+#include <array>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
 
-Simulation::Simulation(Grille grille, const RegleEvolution& regle, int limite,
-                       unsigned int nombreTravailleurs)
+// Copie la grille de départ avant de transférer son contenu à la grille courante.
+Simulation::Simulation(Grille grille, const RegleEvolution& regle, int limite)
     : grilleInitiale(grille), grilleCourante(std::move(grille)), regle(regle),
-      limiteGenerations(limite), nombreTravailleurs(nombreTravailleurs) {
+      limiteGenerations(limite) {
     if (limite < 0) {
         throw std::invalid_argument("Le nombre maximal de générations doit être positif ou nul.");
     }
+    // Une limite de zéro arrête la simulation dès la grille de départ.
     reactiverSiPossible();
 }
 
@@ -19,8 +21,10 @@ void Simulation::avancer() {
         return;
     }
 
-    const bool aChange = grilleCourante.evoluer(regle, nombreTravailleurs);
+    const bool aChange = grilleCourante.evoluer(regle);
+    // Un pas achevé compte aussi quand il aboutit à une grille stable.
     ++nombreGenerations;
+    // En fin de pas, la stabilité a priorité sur l'arrêt à la limite.
     if (!aChange) {
         etatCourant = Etat::Stable;
         return;
@@ -29,6 +33,7 @@ void Simulation::avancer() {
 }
 
 void Simulation::redemarrer() {
+    // Recharge les cellules de départ en gardant la topologie choisie en cours de jeu.
     Grille nouvelleGrille = grilleInitiale;
     nouvelleGrille.activerModeTorique(grilleCourante.estTorique());
     grilleCourante = std::move(nouvelleGrille);
@@ -53,10 +58,12 @@ Simulation::Etat Simulation::etat() const {
 }
 
 bool Simulation::basculerCellule(int ligne, int colonne) {
+    // Vérifie la position avant getCellule, qui lève une exception en dehors de la grille.
     if (!grilleCourante.positionValide(ligne, colonne)) {
         return false;
     }
     const bool vivante = grilleCourante.getCellule(ligne, colonne).estVivante();
+    // La grille refuse une modification de vie sur un obstacle.
     if (!grilleCourante.definirVie(ligne, colonne, !vivante)) {
         return false;
     }
@@ -69,6 +76,7 @@ bool Simulation::basculerObstacle(int ligne, int colonne) {
         return false;
     }
     const bool obstacle = grilleCourante.getCellule(ligne, colonne).estObstacle();
+    // La commande bascule le gel de la case en conservant sa valeur vivante ou morte.
     grilleCourante.definirObstacle(ligne, colonne, !obstacle);
     reactiverSiPossible();
     return true;
@@ -76,49 +84,70 @@ bool Simulation::basculerObstacle(int ligne, int colonne) {
 
 void Simulation::basculerModeTorique() {
     grilleCourante.activerModeTorique(!grilleCourante.estTorique());
+    // Le nouveau voisinage peut réactiver une grille stable.
     reactiverSiPossible();
 }
 
 bool Simulation::placerMotif(Motif motif, int ligne, int colonne) {
-    struct DescriptionMotif {
-        std::string_view cases;
-        int hauteur;
-        int largeur;
-    };
-    DescriptionMotif forme;
+    // Chaque chaîne dessine une ligne du motif. Les formes proposées ont au plus trois lignes.
+    // string_view donne accès aux chaînes constantes sans en copier les caractères.
+    std::array<std::string_view, 3> lignesMotif{};
+    int hauteurMotif = 0;
     switch (motif) {
         case Motif::Planeur:
-            forme = {"010001111", 3, 3};
+            lignesMotif = {
+                "010",
+                "001",
+                "111"
+            };
+            hauteurMotif = 3;
             break;
         case Motif::Clignotant:
-            forme = {"111", 1, 3};
+            lignesMotif = {"111"};
+            hauteurMotif = 1;
             break;
         case Motif::Bloc:
-            forme = {"1111", 2, 2};
+            lignesMotif = {
+                "11",
+                "11"
+            };
+            hauteurMotif = 2;
             break;
         default:
             return false;
     }
 
-    if (ligne < 0 || ligne > grilleCourante.gethauteur() - forme.hauteur ||
-        colonne < 0 || colonne > grilleCourante.getlargeur() - forme.largeur) {
+    // Toutes les lignes utilisées d'un motif ont la même largeur.
+    const int largeurMotif = static_cast<int>(lignesMotif[0].size());
+    // Soustrait la taille de la forme pour que le rectangle entier reste dans la grille.
+    if (ligne < 0 || ligne > grilleCourante.getHauteur() - hauteurMotif ||
+        colonne < 0 || colonne > grilleCourante.getLargeur() - largeurMotif) {
         return false;
     }
 
     // Valide les cases ciblées avant de modifier la grille.
-    for (int i = 0; i < forme.hauteur; ++i) {
-        for (int j = 0; j < forme.largeur; ++j) {
-            if (forme.cases[i * forme.largeur + j] == '1' &&
-                grilleCourante.getCellule(ligne + i, colonne + j).estObstacle()) {
+    // Un 1 indique une case à rendre vivante. Un 0 garde l'état de la case.
+    for (int ligneMotif = 0; ligneMotif < hauteurMotif; ++ligneMotif) {
+        for (int colonneMotif = 0; colonneMotif < largeurMotif; ++colonneMotif) {
+            if (lignesMotif[ligneMotif][colonneMotif] != '1') {
+                continue;
+            }
+
+            // Ajoute le décalage dans le motif aux coordonnées de son coin supérieur gauche.
+            const Cellule& cellule = grilleCourante.getCellule(
+                ligne + ligneMotif, colonne + colonneMotif
+            );
+            if (cellule.estObstacle()) {
                 return false;
             }
         }
     }
 
-    for (int i = 0; i < forme.hauteur; ++i) {
-        for (int j = 0; j < forme.largeur; ++j) {
-            if (forme.cases[i * forme.largeur + j] == '1') {
-                grilleCourante.definirVie(ligne + i, colonne + j, true);
+    // La seconde passe pose le motif après la validation de toutes les cases à rendre vivantes.
+    for (int ligneMotif = 0; ligneMotif < hauteurMotif; ++ligneMotif) {
+        for (int colonneMotif = 0; colonneMotif < largeurMotif; ++colonneMotif) {
+            if (lignesMotif[ligneMotif][colonneMotif] == '1') {
+                grilleCourante.definirVie(ligne + ligneMotif, colonne + colonneMotif, true);
             }
         }
     }
@@ -127,5 +156,10 @@ bool Simulation::placerMotif(Motif motif, int ligne, int colonne) {
 }
 
 void Simulation::reactiverSiPossible() {
-    etatCourant = nombreGenerations < limiteGenerations ? Etat::EnCours : Etat::LimiteAtteinte;
+    // Une édition peut relancer une grille stable tant que le compteur permet un autre pas.
+    if (nombreGenerations < limiteGenerations) {
+        etatCourant = Etat::EnCours;
+    } else {
+        etatCourant = Etat::LimiteAtteinte;
+    }
 }

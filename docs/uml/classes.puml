@@ -1,4 +1,5 @@
 @startuml
+' Configure la disposition automatique du diagramme.
 !pragma layout smetana
 
 skinparam backgroundColor #FFFFFF
@@ -25,13 +26,14 @@ skinparam package {
 title Diagramme de classes · Jeu de la vie
 hide empty members
 hide circle
-
+' Le signe + marque un membre public. Le signe - marque un membre privé.
 class LancerJeu #ECF1F8 {
     +executer(argc, argv) : int
     +lancerGraphique(fichier, limite)
     +lancerConsole(fichier, limite)
 }
 
+' Ce groupe rassemble la fenêtre et les deux composants de rendu.
 package "Interface graphique SFML" #EEF5FC {
     class Graphique {
         -enPause : bool
@@ -51,10 +53,10 @@ package "Interface graphique SFML" #EEF5FC {
     }
 }
 
+' Le modèle porte l'état du jeu et les règles d'évolution.
 package "Modèle du jeu" #EDF7F3 {
     class Simulation {
         -limiteGenerations : int
-        -nombreTravailleurs : unsigned int
         -nombreGenerations : int
         -etatCourant : Etat
         +avancer()
@@ -90,7 +92,7 @@ package "Modèle du jeu" #EDF7F3 {
         +definirVie(ligne, colonne, vivante) : bool
         +definirObstacle(ligne, colonne, obstacle) : bool
         +activerModeTorique(actif)
-        +evoluer(regle, nombreTravailleurs) : bool
+        +evoluer(regle) : bool
     }
 
     class Cellule {
@@ -122,6 +124,7 @@ package "Modèle du jeu" #EDF7F3 {
     }
 }
 
+' Les flèches pointillées représentent l'utilisation d'une autre classe.
 LancerJeu .left.> Graphique : lance
 LancerJeu ..> Simulation : construit
 LancerJeu ..> RegleConway : instancie
@@ -131,6 +134,7 @@ Graphique ..> PanneauCommandes
 VueGrille ..> Grille : affiche
 PanneauCommandes ..> Simulation : consulte
 
+' Le losange plein indique quels objets appartiennent à leur conteneur.
 Simulation *-right- "2" Grille : grilleInitiale, grilleCourante
 Simulation --> "1" RegleEvolution : regle (référence const)
 Simulation ..> EtatSimulation
@@ -138,6 +142,7 @@ Simulation ..> MotifSimulation
 Grille ..> RegleEvolution : applique
 Grille *-- "1..*" Cellule : cellules
 Cellule --> "1" EtatCellule : etat (pointeur)
+' Les triangles désignent les classes de base des états et des règles.
 EtatCellule <|-- EtatVivante
 EtatCellule <|-- EtatMorte
 RegleEvolution <|-- RegleConway
