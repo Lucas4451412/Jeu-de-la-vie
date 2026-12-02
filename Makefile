@@ -63,6 +63,10 @@ SRCS      := $(call rwildcard,$(SRC_DIR),*.cpp)
 CORE_SRCS := $(filter-out $(SRC_DIR)/main.cpp, $(SRCS))
 TEST_SRCS := $(call rwildcard,$(TEST_DIR),*.cpp)
 
+# Liste tous les sous-dossiers de src/ et génère les drapeaux -Isrc/noyau -Isrc/moteur ...
+SRC_DIRS := $(SRC_DIR) $(sort $(dir $(call rwildcard,$(SRC_DIR),*.h)))
+INC_FLAGS := $(addprefix -I,$(SRC_DIRS))
+
 OBJS      := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SRCS))
 CORE_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(CORE_SRCS))
 TEST_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(TEST_SRCS))
@@ -91,7 +95,7 @@ ifeq ($(WINDOWS_CMD),1)
 else
 	@mkdir -p "$(dir $@)"
 endif
-	$(CXX) $(CPPFLAGS) -I$(SRC_DIR) $(SFML_CPPFLAGS) $(CXXFLAGS) $(DEPFLAGS) -c "$<" -o "$@"
+	$(CXX) $(CPPFLAGS) $(INC_FLAGS) $(SFML_CPPFLAGS) $(CXXFLAGS) $(DEPFLAGS) -c "$<" -o "$@"
 
 # ==============================================================================
 # EXÉCUTION ET TESTS (Arguments CLI conservés)
