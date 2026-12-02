@@ -11,28 +11,19 @@ DEPFLAGS  := -MMD -MP
 ifeq ($(OS),Windows_NT)
     EXEEXT := .exe
     SFML_INSTALL := C:/Program Files/SFML-2.6.2
+    SFML_DIR     ?= $(SFML_INSTALL)/SFML-2.6.2
+    MINGW_BIN    := $(SFML_INSTALL)/mingw64/bin
 
-    ifneq ($(wildcard C:/Program\ Files/SFML-2.6.2/SFML-2.6.2/lib/libsfml-graphics.a),)
-        SFML_DIR ?= $(SFML_INSTALL)/SFML-2.6.2
-    endif
-
-    ifeq ($(SFML_DIR),$(SFML_INSTALL)/SFML-2.6.2)
-        ifeq ($(origin CXX),default)
-            ifneq ($(wildcard C:/Program\ Files/SFML-2.6.2/mingw64/bin/g++.exe),)
-                MINGW_BIN := $(SFML_INSTALL)/mingw64/bin
-                CXX := "$(MINGW_BIN)/g++.exe"
-            endif
-        endif
+    ifeq ($(origin CXX),default)
+        CXX := "$(MINGW_BIN)/g++.exe"
     endif
 
     ifneq ($(findstring mingw,$(MAKE_HOST)),)
         SHELL := cmd.exe
         WINDOWS_CMD := 1
-        ifneq ($(SFML_DIR),)
-            export PATH := $(if $(MINGW_BIN),$(MINGW_BIN);)$(SFML_DIR)/bin;$(PATH)
-        endif
-    else ifneq ($(SFML_DIR),)
-        export PATH := $(if $(MINGW_BIN),$(shell cygpath -u "$(MINGW_BIN)"):)$(shell cygpath -u "$(SFML_DIR)/bin"):$(PATH)
+        export PATH := $(MINGW_BIN);$(SFML_DIR)/bin;$(PATH)
+    else
+        export PATH := $(shell cygpath -u "$(MINGW_BIN)"):$(shell cygpath -u "$(SFML_DIR)/bin"):$(PATH)
     endif
 else
     CXX ?= g++
