@@ -17,7 +17,7 @@ private:
     // Regroupe les valeurs par défaut avant la lecture des arguments.
     struct Options {
         std::string mode = "tous";
-        std::string fichier = "Grille/grille.txt";
+        std::string fichier = "grilles/grille.txt";
         int limite = limiteParDefaut;
         bool aide = false;
     };

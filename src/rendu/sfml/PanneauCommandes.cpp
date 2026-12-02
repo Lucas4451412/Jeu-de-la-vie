@@ -17,7 +17,7 @@ constexpr float espacementRaccourcis = 33;
 
 // La police est chargée une fois pour chaque ouverture de fenêtre.
 PanneauCommandes::PanneauCommandes()
-    : disponible(police.loadFromFile("Graphique/ressources/tuffy.ttf")) {}
+    : disponible(police.loadFromFile("./assets/tuffy.ttf")) {}
 
 bool PanneauCommandes::estDisponible() const {
     return disponible;
