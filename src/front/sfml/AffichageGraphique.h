@@ -16,6 +16,7 @@ namespace sf {
 // La boucle SFML relie les commandes de l’utilisateur à la simulation et au rendu.
 class AffichageGraphique : public Affichage {
 public:
+    explicit AffichageGraphique(bool sauvegarder = true);
     void lancer(Simulation& simulation) override;
 
 private:
@@ -31,6 +32,7 @@ private:
 
     // Ces réglages contrôlent le rythme des générations depuis l’interface.
     static constexpr int delaiInitialMs = 500;
+    bool sauvegarder;
     bool enPause = false;
     int delaiMs = delaiInitialMs;
     std::wstring message;

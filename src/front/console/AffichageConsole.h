@@ -1,17 +1,19 @@
 #pragma once
 
-#include <string>
-
 #include "Affichage.h"
+
+class Grille;
 
 // Pilote la simulation en mode texte dans le terminal avec sauvegarde à chaque pas.
 class AffichageConsole : public Affichage {
 public:
-    explicit AffichageConsole(std::string fichierSauvegarde = "", int delaiMs = 500);
+    explicit AffichageConsole(int delaiMs = 500, bool sauvegarder = true);
 
     void lancer(Simulation& simulation) override;
 
 private:
-    std::string fichierSauvegarde;
+    static void afficherGrille(const Grille& grille);
+    
     int delaiMs;
+    bool sauvegarder;
 };

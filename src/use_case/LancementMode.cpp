@@ -1,11 +1,9 @@
 #include "LancementMode.h"
 
 #include <charconv>
-#include <chrono>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
-//#include <thread>
 #include <utility>
 
 #include "Affichage.h"
@@ -17,19 +15,19 @@
 
 int LancerJeu::executer(int argc, char* argv[]) {
     try {
-        const Options options = lireOptions(argc, argv);
-        if (options.aide) {
+        const ParametresSimulation params = lireOptions(argc, argv);
+        if (params.aide) {
             afficherAide();
             return 0;
         }
         // En mode « tous », la console démarre après la fermeture de la fenêtre.
-        if (options.mode == "tous" || options.mode == "graphique") {
-            AffichageGraphique affichageGraphique;
-            lancerAvecAffichage(affichageGraphique, options.fichier, options.limite);
+        if (params.mode == "tous" || params.mode == "graphique") {
+            AffichageGraphique affichageGraphique(params.sauvegarderIterations);
+            lancerAvecAffichage(affichageGraphique, params);
         }
-        if (options.mode == "tous" || options.mode == "console") {
-            AffichageConsole affichageConsole;
-            lancerAvecAffichage(affichageConsole, options.fichier, options.limite);
+        if (params.mode == "tous" || params.mode == "console") {
+            AffichageConsole affichageConsole(500, params.sauvegarderIterations);
+            lancerAvecAffichage(affichageConsole, params);
         }
     } catch (const std::exception& erreur) {
         // Les erreurs d'arguments, de lecture ou de simulation remontent jusqu'ici.
@@ -39,54 +37,60 @@ int LancerJeu::executer(int argc, char* argv[]) {
     return 0;
 }
 
-void LancerJeu::lancerAvecAffichage(Affichage& affichage, const std::string& nomFichier, int limite) {
-    Grille grille = lireGrille(nomFichier);
+void LancerJeu::lancerAvecAffichage(Affichage& affichage, const ParametresSimulation& params) {
+    Grille grille = lireGrille(params.fichierGrille);
+    grille.activerModeTorique(params.torique);
+
     RegleConway regle;
     // La simulation garde une référence vers regle, créée avant elle dans cette fonction.
     // std::move transmet le tableau de grille à la simulation en évitant une copie supplémentaire.
-    Simulation simulation(std::move(grille), regle, limite);
+    Simulation simulation(std::move(grille), regle, params.limiteIterations);
     affichage.lancer(simulation);
 }
 
-LancerJeu::Options LancerJeu::lireOptions(int argc, char* argv[]) {
-    Options options;
+ParametresSimulation LancerJeu::lireOptions(int argc, char* argv[]) {
+    ParametresSimulation params;
     // argv[0] est le nom du programme. Le mode, s'il est donné, est dans argv[1].
     if (argc < 2) {
-        return options;
+        return params;
     }
 
     const std::string mode = argv[1];
     if (mode == "--help" || mode == "-h") {
-        options.aide = true;
-        return options;
+        params.aide = true;
+        return params;
     }
     const bool modeReconnu = mode == "graphique" || mode == "console" || mode == "tous";
     if (!modeReconnu) {
         throw std::invalid_argument("Choisis graphique, console ou tous comme mode");
     }
-    options.mode = mode;
+    params.mode = mode;
 
     // Les arguments suivants peuvent préciser un fichier et une limite, dans les deux ordres.
     bool fichierFourni = false;
     bool limiteFournie = false;
-    for (int i = 2; i < argc; ++i) {
+    for (int i = 2; i < argc; i++) {
         const std::string argument = argv[i];
         if (argument == "--iterations") {
             if (limiteFournie || i + 1 >= argc) {
                 throw std::invalid_argument("Indique une seule limite entière après --iterations.");
             }
             // L'argument suivant est la valeur de l'option. On le consomme dans ce tour.
-            ++i;
-            options.limite = lireLimiteIterations(argv[i]);
+            i++;
+            params.limiteIterations = lireLimiteIterations(argv[i]);
             limiteFournie = true;
+        } else if (argument == "--torique") {
+            params.torique = true;
+        } else if (argument == "--no-save") {
+            params.sauvegarderIterations = false;
         } else if (fichierFourni) {
             throw std::invalid_argument("Indique un seul fichier de grille. Utilise --help pour l'aide.");
         } else {
-            options.fichier = argument;
+            params.fichierGrille = argument;
             fichierFourni = true;
         }
     }
-    return options;
+    return params;
 }
 
 int LancerJeu::lireLimiteIterations(const std::string& texte) {
@@ -104,8 +108,7 @@ int LancerJeu::lireLimiteIterations(const std::string& texte) {
 }
 
 void LancerJeu::afficherAide() {
-    std::cout << "app [graphique|console|tous] [fichier] [--iterations N]\n"
-              << "Par défaut, les deux modes utilisent Grille/grille.txt avec une limite de "
-              << limiteParDefaut << " générations.\n"
-              << "Utilise FICHIER pour la grille et ITERATIONS pour la limite.\n";
+    std::cout << "app [graphique|console|tous] [fichier] [--iterations N] [--torique] [--no-save]\n"
+              << "Par défaut : grilles/grille.txt, limite de " << limiteParDefaut
+              << " générations, grille bornée, sauvegarde dans le dossier out.\n";
 }

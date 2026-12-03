@@ -1,7 +1,7 @@
 #include "LectureFichier.h"
 
 #include <fstream>
-#include <iostream>
+//#include <iostream>
 #include <stdexcept>
 
 Grille lireGrille(const std::string& nomFichier) {
@@ -23,42 +23,32 @@ Grille lireGrille(const std::string& nomFichier) {
     Grille grille(largeur, hauteur);
 
     // Les cellules gardent cette adresse après la fin de la fonction.
-    static EtatVivante etatVivant;
+    //static EtatVivante etatVivant;
 
-    for (int ligne = 0; ligne < hauteur; ++ligne) {
-        for (int colonne = 0; colonne < largeur; ++colonne) {
+    for (int ligne = 0; ligne < hauteur; ligne++) {
+        for (int colonne = 0; colonne < largeur; colonne++) {
             int valeur;
 
-            if (!(fichier >> valeur) || (valeur != 0 && valeur != 1)) {
+            if (!(fichier >> valeur) || (valeur < 0 && valeur > 3)) {
                 throw std::runtime_error("Il manque une case ou sa valeur est invalide.");
             }
 
+            // 0 = morte, 1 = vivante, 2 = obstacle mort, 3 = obstacle vivant.
+            const bool vivante = (valeur == 1 || valeur == 3);
+            const bool obstacle = (valeur == 2 || valeur == 3);
+
             // Toutes les cellules sont mortes à la création de la grille.
             // Un 1 dans le fichier rend vivante la cellule correspondante.
-            if (valeur == 1) {
-                grille.definirEtatCellule(ligne, colonne, &etatVivant);
+            if (vivante) {
+                grille.definirVie(ligne, colonne, true);
+            }
+            if (obstacle) {
+                grille.definirObstacle(ligne, colonne, true);
             }
         }
     }
 
     return grille;
-}
-
-void afficherGrille(const Grille& grille) {
-    const char* fondVivant = "\x1b[102m"; // Vert clair
-    const char* fondMort   = "\x1b[100m"; // Gris foncé
-
-    for (int ligne = 0; ligne < grille.getHauteur(); ++ligne) {
-        for (int colonne = 0; colonne < grille.getLargeur(); ++colonne) {
-            bool vivante = grille.getCellule(ligne, colonne).estVivante();
-            std::cout << (vivante ? fondVivant : fondMort) << "  ";
-        }
-
-        // Rétablit le fond normal avant de passer à la ligne suivante.
-        std::cout << "\x1b[0m\n";
-    }
-
-    std::cout << std::flush;
 }
 
 void ecrireGrille(const std::string& nomFichier, const Grille& grille) {
@@ -73,9 +63,14 @@ void ecrireGrille(const std::string& nomFichier, const Grille& grille) {
     fichier << grille.getHauteur() << ' ' << grille.getLargeur() << '\n';
 
     // Écrit un 0 ou un 1 par cellule, avec des espaces entre les valeurs.
-    for (int ligne = 0; ligne < grille.getHauteur(); ++ligne) {
-        for (int colonne = 0; colonne < grille.getLargeur(); ++colonne) {
-            fichier << grille.getCellule(ligne, colonne).estVivante() << ' ';
+    for (int ligne = 0; ligne < grille.getHauteur(); ligne++) {
+        for (int colonne = 0; colonne < grille.getLargeur(); colonne++) {
+            const Cellule& cellule = grille.getCellule(ligne, colonne);
+            int code = cellule.estVivante() ? 1 : 0; // Vivant = 1 ; Mort = 0
+            if (cellule.estObstacle()) {
+                code += 2; // Obstacle (Vivant = 3 ; Mort = 2)
+            }
+            fichier << code << ' ';
         }
         fichier << '\n';
     }
