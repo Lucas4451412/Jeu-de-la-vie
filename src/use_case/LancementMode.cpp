@@ -5,13 +5,15 @@
 #include <exception>
 #include <iostream>
 #include <stdexcept>
-#include <thread>
+//#include <thread>
 #include <utility>
 
-#include "GenerationGraph.h"
+#include "Affichage.h"
+#include "AffichageConsole.h"
+#include "AffichageGraphique.h"
+#include "LectureFichier.h"
 #include "RegleEvolution.h"
 #include "Simulation.h"
-#include "LectureFichier.h"
 
 int LancerJeu::executer(int argc, char* argv[]) {
     try {
@@ -22,10 +24,12 @@ int LancerJeu::executer(int argc, char* argv[]) {
         }
         // En mode « tous », la console démarre après la fermeture de la fenêtre.
         if (options.mode == "tous" || options.mode == "graphique") {
-            lancerGraphique(options.fichier, options.limite);
+            AffichageGraphique affichageGraphique;
+            lancerAvecAffichage(affichageGraphique, options.fichier, options.limite);
         }
         if (options.mode == "tous" || options.mode == "console") {
-            lancerConsole(options.fichier, options.limite);
+            AffichageConsole affichageConsole;
+            lancerAvecAffichage(affichageConsole, options.fichier, options.limite);
         }
     } catch (const std::exception& erreur) {
         // Les erreurs d'arguments, de lecture ou de simulation remontent jusqu'ici.
@@ -33,6 +37,15 @@ int LancerJeu::executer(int argc, char* argv[]) {
         return 1;
     }
     return 0;
+}
+
+void LancerJeu::lancerAvecAffichage(Affichage& affichage, const std::string& nomFichier, int limite) {
+    Grille grille = lireGrille(nomFichier);
+    RegleConway regle;
+    // La simulation garde une référence vers regle, créée avant elle dans cette fonction.
+    // std::move transmet le tableau de grille à la simulation en évitant une copie supplémentaire.
+    Simulation simulation(std::move(grille), regle, limite);
+    affichage.lancer(simulation);
 }
 
 LancerJeu::Options LancerJeu::lireOptions(int argc, char* argv[]) {
@@ -95,44 +108,4 @@ void LancerJeu::afficherAide() {
               << "Par défaut, les deux modes utilisent Grille/grille.txt avec une limite de "
               << limiteParDefaut << " générations.\n"
               << "Utilise FICHIER pour la grille et ITERATIONS pour la limite.\n";
-}
-
-void LancerJeu::lancerGraphique(const std::string& nomFichier, int limite) {
-    Grille grille = lireGrille(nomFichier);
-    RegleConway regle;
-    // La simulation garde une référence vers regle, créée avant elle dans cette fonction.
-    // std::move transmet le tableau de grille à la simulation en évitant une copie supplémentaire.
-    Simulation simulation(std::move(grille), regle, limite);
-    Graphique graphique;
-    graphique.lancer(simulation);
-}
-
-void LancerJeu::lancerConsole(const std::string& nomFichier, int limite) {
-    const std::chrono::milliseconds delai(500);
-
-    // Charge la grille de départ depuis le fichier.
-    Grille grille = lireGrille(nomFichier);
-
-    // Relie les bords opposés pour le calcul des voisines.
-    grille.activerModeTorique();
-
-    // Utilise les règles du jeu de la vie de Conway.
-    RegleConway regle;
-    Simulation simulation(std::move(grille), regle, limite);
-
-    // La simulation décide si un autre pas est possible, comme dans le mode graphique.
-    while (simulation.etat() == Simulation::Etat::EnCours) {
-        // Attend une demi-seconde avant de calculer la génération suivante.
-        std::this_thread::sleep_for(delai);
-        simulation.avancer();
-
-        // Enregistre la génération calculée dans le fichier fourni.
-        ecrireGrille(nomFichier, simulation.grille());
-
-        // Efface le terminal et replace le curseur en haut à gauche.
-        std::cout << "\x1B[2J\x1B[H";
-
-        std::cout << "Generation " << simulation.generation() << '\n';
-        afficherGrille(simulation.grille());
-    }
 }

@@ -1,4 +1,4 @@
-#include "GenerationGraph.h"
+#include "AffichageGraphique.h"
 
 #include <algorithm>
 #include <optional>
@@ -10,7 +10,7 @@
 #include "Simulation.h"
 #include "VueGrille.h"
 
-void Graphique::lancer(Simulation& simulation) {
+void AffichageGraphique::lancer(Simulation& simulation) {
     enPause = false;
     delaiMs = delaiInitialMs;
     message.clear();
@@ -74,7 +74,7 @@ void Graphique::lancer(Simulation& simulation) {
     }
 }
 
-void Graphique::adapterVue(sf::RenderWindow& fenetre) {
+void AffichageGraphique::adapterVue(sf::RenderWindow& fenetre) {
     const sf::Vector2u tailleFenetre = fenetre.getSize();
     if (tailleFenetre.x == 0 || tailleFenetre.y == 0) {
         return;
@@ -100,7 +100,7 @@ void Graphique::adapterVue(sf::RenderWindow& fenetre) {
     fenetre.setView(vueLogique);
 }
 
-void Graphique::traiterEvenement(sf::RenderWindow& fenetre, const sf::Event& evenement,
+void AffichageGraphique::traiterEvenement(sf::RenderWindow& fenetre, const sf::Event& evenement,
                                  Simulation& simulation, VueGrille& vue, sf::Clock& horloge) {
     bool vueAActualiser = false;
     switch (evenement.type) {
@@ -132,7 +132,7 @@ void Graphique::traiterEvenement(sf::RenderWindow& fenetre, const sf::Event& eve
     }
 }
 
-bool Graphique::traiterTouche(const sf::RenderWindow& fenetre, const sf::Event& evenement,
+bool AffichageGraphique::traiterTouche(const sf::RenderWindow& fenetre, const sf::Event& evenement,
                               Simulation& simulation, const VueGrille& vue, sf::Clock& horloge) {
     message.clear();
     // Une simulation peut être EnCours pendant que l’interface est en pause.
@@ -212,7 +212,7 @@ bool Graphique::traiterTouche(const sf::RenderWindow& fenetre, const sf::Event& 
     return true;
 }
 
-bool Graphique::traiterClic(const sf::RenderWindow& fenetre, const sf::Event& evenement,
+bool AffichageGraphique::traiterClic(const sf::RenderWindow& fenetre, const sf::Event& evenement,
                             Simulation& simulation, const VueGrille& vue) {
     // La vue active convertit les pixels enregistrés lors du clic
     // avant de rechercher la case correspondante dans le plateau.
@@ -241,7 +241,7 @@ bool Graphique::traiterClic(const sf::RenderWindow& fenetre, const sf::Event& ev
     return false;
 }
 
-std::wstring Graphique::titre(const Simulation& simulation) const {
+std::wstring AffichageGraphique::titre(const Simulation& simulation) const {
     // La fin de la simulation prime sur l’indicateur de pause.
     if (simulation.etat() != Simulation::Etat::EnCours) {
         return L"Jeu de la vie - Simulation terminée";

@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include "Affichage.h"
+
 class Simulation;
 class VueGrille;
 
@@ -12,9 +14,9 @@ namespace sf {
 }
 
 // La boucle SFML relie les commandes de l’utilisateur à la simulation et au rendu.
-class Graphique {
+class AffichageGraphique : public Affichage {
 public:
-    void lancer(Simulation& simulation);
+    void lancer(Simulation& simulation) override;
 
 private:
     static void adapterVue(sf::RenderWindow& fenetre);

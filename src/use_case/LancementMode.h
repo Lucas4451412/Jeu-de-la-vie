@@ -2,6 +2,8 @@
 
 #include <string>
 
+class Affichage;
+
 // Prépare les objets du jeu et lance les modes demandés.
 class LancerJeu {
 public:
@@ -10,8 +12,7 @@ public:
 
     // Cette constante de classe sert aux deux modes si aucune limite n'est fournie.
     static constexpr int limiteParDefaut = 500;
-    void lancerGraphique(const std::string& nomFichier, int limite = limiteParDefaut);
-    void lancerConsole(const std::string& nomFichier, int limite = limiteParDefaut);
+    void lancerAvecAffichage(Affichage& affichage, const std::string& nomFichier, int limite = limiteParDefaut);
 
 private:
     // Regroupe les valeurs par défaut avant la lecture des arguments.
