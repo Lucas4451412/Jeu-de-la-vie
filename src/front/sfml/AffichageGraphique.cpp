@@ -140,7 +140,7 @@ bool AffichageGraphique::traiterTouche(const sf::RenderWindow& fenetre, const sf
     const int delaiMinimalMs = 50;
     const int delaiMaximalMs = 2000;
     const int variationDelaiMs = 50;
-    Simulation::Motif motif;
+    std::optional<Motif> motif;
 
     switch (evenement.key.code) {
         // Les flèches ajustent le délai entre 50 et 2 000 ms par pas de 50 ms.
@@ -149,11 +149,13 @@ bool AffichageGraphique::traiterTouche(const sf::RenderWindow& fenetre, const sf
                 delaiMs = std::max(delaiMinimalMs, delaiMs - variationDelaiMs);
             }
             return false;
+
         case sf::Keyboard::Down:
             if (simulationEnCours) {
                 delaiMs = std::min(delaiMaximalMs, delaiMs + variationDelaiMs);
             }
             return false;
+
         // Après une reprise, le premier pas automatique attend un délai complet.
         case sf::Keyboard::Space:
             if (simulationEnCours) {
@@ -161,6 +163,7 @@ bool AffichageGraphique::traiterTouche(const sf::RenderWindow& fenetre, const sf
                 horloge.restart();
             }
             return false;
+
         // N exécute une génération si la simulation est en cours et mise en pause.
         case sf::Keyboard::N:
             if (simulationEnCours && enPause) {
@@ -168,28 +171,35 @@ bool AffichageGraphique::traiterTouche(const sf::RenderWindow& fenetre, const sf
                 return true;
             }
             return false;
+
         // R restaure la grille initiale et retire la pause.
         case sf::Keyboard::R:
             simulation.redemarrer();
             enPause = false;
             return true;
+
         // En mode torique, le comptage des voisines se poursuit sur le bord opposé.
         case sf::Keyboard::T:
             simulation.basculerModeTorique();
             return true;
+
+
         // La rangée numérique et le pavé numérique sélectionnent les mêmes motifs.
         case sf::Keyboard::Num1:
         case sf::Keyboard::Numpad1:
-            motif = Simulation::Motif::Planeur;
+            motif = Motif::planeur();
             break;
+
         case sf::Keyboard::Num2:
         case sf::Keyboard::Numpad2:
-            motif = Simulation::Motif::Clignotant;
+            motif = Motif::clignotant();
             break;
+
         case sf::Keyboard::Num3:
         case sf::Keyboard::Numpad3:
-            motif = Simulation::Motif::Bloc;
+            motif = Motif::bloc();
             break;
+
         default:
             return false;
     }
@@ -205,7 +215,7 @@ bool AffichageGraphique::traiterTouche(const sf::RenderWindow& fenetre, const sf
     // Le modèle valide l’emprise du motif et les obstacles avant de l’appliquer.
     const int ligne = caseVisee->y;
     const int colonne = caseVisee->x;
-    if (!simulation.placerMotif(motif, ligne, colonne)) {
+    if (!simulation.placerMotif(*motif, ligne, colonne)) {
         message = L"Le motif déborde ou recouvre un obstacle.";
         return false;
     }

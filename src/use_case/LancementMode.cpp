@@ -40,6 +40,19 @@ int LancerJeu::executer(int argc, char* argv[]) {
     return 0;
 }
 
+std::unique_ptr<RegleEvolution> LancerJeu::preparerRegle(const std::string& nomRegle) {
+    if (nomRegle == "conway") {
+        return std::make_unique<RegleConway>();
+    }
+    if (nomRegle == "highlife") {
+        return std::make_unique<ReglePersonnalisee>(ReglePersonnalisee::highLife());
+    }
+    if (nomRegle == "daynight") {
+        return std::make_unique<ReglePersonnalisee>(ReglePersonnalisee::dayAndNight());
+    }
+    throw std::invalid_argument("Règle inconnue.");
+}
+
 Grille LancerJeu::preparerGrille(const ParametresSimulation& params) {
     switch (params.sourceGrille) {
         case SourceGrille::Fichier:
@@ -60,10 +73,10 @@ void LancerJeu::lancerAvecAffichage(Affichage& affichage, const ParametresSimula
     Grille grille = preparerGrille(params);
     grille.activerModeTorique(params.torique);
 
-    RegleConway regle;
     // La simulation garde une référence vers regle, créée avant elle dans cette fonction.
+    auto regle = preparerRegle(params.nomRegle);
     // std::move transmet le tableau de grille à la simulation en évitant une copie supplémentaire.
-    Simulation simulation(std::move(grille), regle, params.limiteIterations);
+    Simulation simulation(std::move(grille), *regle, params.limiteIterations);
     
     std::optional<SauvegardeSimulation> enregistreur;
     if (params.sauvegarderIterations) {
@@ -98,19 +111,28 @@ ParametresSimulation LancerJeu::lireOptions(int argc, char* argv[]) {
 
     for (int i = 2; i < argc; i++) {
         const std::string argument = argv[i];
-        if (argument == "--iterations") {
+        if (argument == "--regle") {
+            if (i + 1 >= argc) {
+                throw std::invalid_argument("Indique le nom de la règle après --regle.");
+            }
+            params.nomRegle = argv[++i];
+        } 
+        else if (argument == "--iterations") {
             if (limiteFournie || i + 1 >= argc) {
                 throw std::invalid_argument("Indique une seule limite entière après --iterations.");
             }
             // L'argument suivant est la valeur de l'option. On le consomme dans ce tour.
-            i++;
+            ++i;
             params.limiteIterations = lireEntierPositif(argv[i], "la limite", true);
             limiteFournie = true;
-        } else if (argument == "--torique") {
+        } 
+        else if (argument == "--torique") {
             params.torique = true;
-        } else if (argument == "--no-save") {
+        } 
+        else if (argument == "--no-save") {
             params.sauvegarderIterations = false;
-        } else if (argument == "--random") {
+        } 
+        else if (argument == "--random") {
             if (sourceDefinie || i + 2 >= argc) {
                 throw std::invalid_argument("Usage : --random <largeur> <hauteur> [densite]");
             }
@@ -123,7 +145,8 @@ ParametresSimulation LancerJeu::lireOptions(int argc, char* argv[]) {
             if (i + 1 < argc && argv[i + 1][0] != '-') {
                 params.densiteVivantes = lireDensite(argv[++i]);
             }
-        } else if (argument == "--vide") {
+        } 
+        else if (argument == "--vide") {
             if (sourceDefinie || i + 2 >= argc) {
                 throw std::invalid_argument("Usage : --vide <largeur> <hauteur>");
             }
@@ -131,9 +154,14 @@ ParametresSimulation LancerJeu::lireOptions(int argc, char* argv[]) {
             params.largeur = lireEntierPositif(argv[++i], "la largeur");
             params.hauteur = lireEntierPositif(argv[++i], "la hauteur");
             sourceDefinie = true;
-        } else if (sourceDefinie) {
+        } 
+        else if (argument[0] == '-') {
+            throw std::invalid_argument("Option inconnue : " + argument + ". Utilise --help pour l'aide.");
+        }
+        else if (sourceDefinie) {
             throw std::invalid_argument("Une seule source de grille est autorisée (fichier, --random ou --vide).");
-        } else {
+        } 
+        else {
             params.sourceGrille = SourceGrille::Fichier;
             params.fichierGrille = argument;
             sourceDefinie = true;
@@ -152,7 +180,7 @@ int LancerJeu::lireEntierPositif(const std::string& texte, const std::string& no
     const bool nombreComplet = conversion.ec == std::errc{} && conversion.ptr == fin;
     const int minimum = autoriserZero ? 0 : 1;
     if (!nombreComplet || valeur < minimum) {
-        throw std::invalid_argument("La limite doit être un entier positif ou nul.");
+        throw std::invalid_argument("Valeur invalide pour " + nomParametre + ".");
     }
     return valeur;
 }
@@ -180,6 +208,7 @@ void LancerJeu::afficherAide() {
               << "  --random <L> <H> [densite]    Génère une grille aléatoire (densité défaut: 0.3)\n"
               << "  --vide <L> <H>                Génère une grille vierge (idéal pour éditer en graphique)\n\n"
               << "Options :\n"
+              << "  --regle <STR>                 Change la règle de transition (conway, highlife, daynight)\n"
               << "  --iterations <N>              Limite de générations (défaut: " << limiteParDefaut << ")\n"
               << "  --torique                     Relie les bords opposés de la grille\n"
               << "  --no-save                     Désactive l'enregistrement dans out/\n";

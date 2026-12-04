@@ -104,69 +104,39 @@ void Simulation::basculerModeTorique() {
     reactiverSiPossible();
 }
 
-bool Simulation::placerMotif(Motif motif, int ligne, int colonne) {
-    // Chaque chaîne dessine une ligne du motif. Les formes proposées ont au plus trois lignes.
-    // string_view donne accès aux chaînes constantes sans en copier les caractères.
-    std::array<std::string_view, 3> lignesMotif{};
-    int hauteurMotif = 0;
-    switch (motif) {
-        case Motif::Planeur:
-            lignesMotif = {
-                "010",
-                "001",
-                "111"
-            };
-            hauteurMotif = 3;
-            break;
-        case Motif::Clignotant:
-            lignesMotif = {"111"};
-            hauteurMotif = 1;
-            break;
-        case Motif::Bloc:
-            lignesMotif = {
-                "11",
-                "11"
-            };
-            hauteurMotif = 2;
-            break;
-        default:
-            return false;
-    }
+const RegleEvolution& Simulation::regleActive() const {
+    return regle;
+}
 
+bool Simulation::placerMotif(const Motif& motif, int ligne, int colonne) {
     // Toutes les lignes utilisées d'un motif ont la même largeur.
-    const int largeurMotif = static_cast<int>(lignesMotif[0].size());
+    const int hauteurMotif = motif.getHauteur();
+    const int largeurMotif = motif.getLargeur();
+
     // Soustrait la taille de la forme pour que le rectangle entier reste dans la grille.
     if (ligne < 0 || ligne > grilleCourante.getHauteur() - hauteurMotif ||
         colonne < 0 || colonne > grilleCourante.getLargeur() - largeurMotif) {
         return false;
     }
 
-    // Valide les cases ciblées avant de modifier la grille.
-    // Un 1 indique une case à rendre vivante. Un 0 garde l'état de la case.
-    for (int ligneMotif = 0; ligneMotif < hauteurMotif; ++ligneMotif) {
-        for (int colonneMotif = 0; colonneMotif < largeurMotif; ++colonneMotif) {
-            if (lignesMotif[ligneMotif][colonneMotif] != '1') {
-                continue;
-            }
-
-            // Ajoute le décalage dans le motif aux coordonnées de son coin supérieur gauche.
-            const Cellule& cellule = grilleCourante.getCellule(
-                ligne + ligneMotif, colonne + colonneMotif
-            );
-            if (cellule.estObstacle()) {
+    // 1. Vérifie qu'aucune case ciblée n'est un obstacle.
+    for (int l = 0; l < hauteurMotif; l++) {
+        for (int c = 0; c < largeurMotif; c++) {
+            if (motif.estVivante(l, c) && grilleCourante.getCellule(ligne + l, colonne + c).estObstacle()) {
                 return false;
             }
         }
     }
 
-    // La seconde passe pose le motif après la validation de toutes les cases à rendre vivantes.
-    for (int ligneMotif = 0; ligneMotif < hauteurMotif; ++ligneMotif) {
-        for (int colonneMotif = 0; colonneMotif < largeurMotif; ++colonneMotif) {
-            if (lignesMotif[ligneMotif][colonneMotif] == '1') {
-                grilleCourante.definirVie(ligne + ligneMotif, colonne + colonneMotif, true);
+    // 2. Applique le motif
+    for (int l = 0; l < hauteurMotif; l++) {
+        for (int c = 0; c < largeurMotif; c++) {
+            if (motif.estVivante(l, c)) {
+                grilleCourante.definirVie(ligne + l, colonne + c, true);
             }
         }
     }
+
     reactiverSiPossible();
     return true;
 }

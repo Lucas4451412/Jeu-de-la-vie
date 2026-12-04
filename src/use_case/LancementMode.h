@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include "Grille.h"
 
@@ -14,6 +15,7 @@ enum class SourceGrille {
 // Regroupe la configuration d'une partie
 struct ParametresSimulation {
     std::string mode = "tous";
+    std::string nomRegle = "conway";
     SourceGrille sourceGrille = SourceGrille::Fichier;
 
     // Utilisé si sourceGrille == SourceGrille::Fichier
@@ -42,6 +44,7 @@ public:
 
 private:
     static Grille preparerGrille(const ParametresSimulation& params);
+    std::unique_ptr<RegleEvolution> preparerRegle(const std::string& nomRegle);
     static ParametresSimulation lireOptions(int argc, char* argv[]);
     static int lireEntierPositif(const std::string& texte, const std::string& nomParametre, bool autoriserZero = false);
     static double lireDensite(const std::string& texte);
