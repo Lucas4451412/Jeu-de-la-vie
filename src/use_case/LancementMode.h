@@ -21,7 +21,7 @@ public:
 
     // Gère les erreurs de lancement et renvoie le code de sortie de l'application.
     int executer(int argc, char* argv[]);
-    void lancerAvecAffichage(Affichage& affichage, const ParametresSimulation& params);
+    void lancerAvecAffichage(Affichage& affichage, const ParametresSimulation& params, const std::string& suffixeSauvegarde = "");
 
 private:
     static ParametresSimulation lireOptions(int argc, char* argv[]);

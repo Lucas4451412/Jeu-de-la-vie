@@ -3,17 +3,17 @@
 #include <filesystem>
 #include <string>
 
+#include "ObservateurSimulation.h"
+
 class Simulation;
 
 // Enregistre l'état de la grille à chaque génération dans un dossier dédié sous out/.
-class SauvegardeSimulation {
+class SauvegardeSimulation : public ObservateurSimulation {
 public:
     explicit SauvegardeSimulation(const std::string& suffixeMode = "",
                                   const std::filesystem::path& dossierRacine = "out");
 
-    // Enregistre la grille courante sous gen_XXXX.txt
-    void enregistrer(const Simulation& simulation);
-
+    void surMiseAJour(const Simulation& simulation) override;
     const std::filesystem::path& dossierSortie() const;
 
 private:

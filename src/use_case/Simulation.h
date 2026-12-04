@@ -2,6 +2,7 @@
 
 #include "Grille.h"
 
+class ObservateurSimulation;
 class RegleEvolution;
 
 // Pilote la progression du jeu et délègue le calcul des cellules à la grille.
@@ -13,6 +14,8 @@ public:
 
     Simulation(Grille grille, const RegleEvolution& regle, int limite);
 
+    void ajouterObservateur(ObservateurSimulation& observateur);
+    
     void avancer();
     void redemarrer();
     // Donne accès à la grille courante pour l'affichage sans la copier.
@@ -28,7 +31,7 @@ public:
     bool placerMotif(Motif motif, int ligne, int colonne);
 
 private:
-    void reactiverSiPossible();
+    void reactiverSiPossible();void notifierObservateurs() const;
 
     // Le redémarrage repart de la grille initiale. Les commandes agissent sur la grille courante.
     Grille grilleInitiale;
@@ -37,5 +40,5 @@ private:
     const RegleEvolution& regle;
     const int limiteGenerations;
     int nombreGenerations = 0;
-    Etat etatCourant = Etat::EnCours;
+    Etat etatCourant = Etat::EnCours;std::vector<ObservateurSimulation*> observateurs;
 };

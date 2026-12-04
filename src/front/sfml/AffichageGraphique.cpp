@@ -5,24 +5,15 @@
 
 #include <SFML/Graphics.hpp>
 
-#include "SauvegardeSimulation.h"
 #include "DispositionGraphique.h"
 #include "PanneauCommandes.h"
 #include "Simulation.h"
 #include "VueGrille.h"
 
-AffichageGraphique::AffichageGraphique(bool sauvegarder) : sauvegarder(sauvegarder) {}
-
 void AffichageGraphique::lancer(Simulation& simulation) {
     enPause = false;
     delaiMs = delaiInitialMs;
     message.clear();
-
-    std::optional<SauvegardeSimulation> enregistreur;
-    if (sauvegarder) {
-        enregistreur.emplace("graphique");
-        enregistreur->enregistrer(simulation); // Sauvegarde la génération 0.
-    }
 
     // Utilise la résolution de l'écran. adapterVue centre ensuite le dessin.
     const sf::VideoMode modeEcran = sf::VideoMode::getDesktopMode();
@@ -62,9 +53,6 @@ void AffichageGraphique::lancer(Simulation& simulation) {
         if (avanceAutomatique && horloge.getElapsedTime() >= sf::milliseconds(delaiMs)) {
             simulation.avancer();
             vue.actualiser(simulation.grille());
-            if (enregistreur) {
-                enregistreur->enregistrer(simulation);
-            }
             horloge.restart();
         }
 

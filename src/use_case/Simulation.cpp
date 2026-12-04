@@ -1,4 +1,5 @@
 #include "Simulation.h"
+#include "ObservateurSimulation.h"
 
 #include <array>
 #include <stdexcept>
@@ -16,6 +17,18 @@ Simulation::Simulation(Grille grille, const RegleEvolution& regle, int limite)
     reactiverSiPossible();
 }
 
+void Simulation::ajouterObservateur(ObservateurSimulation& observateur) {
+    observateurs.push_back(&observateur);
+    // Notifie immédiatement l'état courant (ex: génération 0 à l'enregistrement).
+    observateur.surMiseAJour(*this);
+}
+
+void Simulation::notifierObservateurs() const {
+    for (ObservateurSimulation* observateur : observateurs) {
+        observateur->surMiseAJour(*this);
+    }
+}
+
 void Simulation::avancer() {
     if (etatCourant != Etat::EnCours) {
         return;
@@ -23,13 +36,15 @@ void Simulation::avancer() {
 
     const bool aChange = grilleCourante.evoluer(regle);
     // Un pas achevé compte aussi quand il aboutit à une grille stable.
-    ++nombreGenerations;
+    nombreGenerations++;
     // En fin de pas, la stabilité a priorité sur l'arrêt à la limite.
     if (!aChange) {
         etatCourant = Etat::Stable;
+        notifierObservateurs();
         return;
     }
     reactiverSiPossible();
+    notifierObservateurs();
 }
 
 void Simulation::redemarrer() {
@@ -39,6 +54,7 @@ void Simulation::redemarrer() {
     grilleCourante = std::move(nouvelleGrille);
     nombreGenerations = 0;
     reactiverSiPossible();
+    notifierObservateurs();
 }
 
 const Grille& Simulation::grille() const {

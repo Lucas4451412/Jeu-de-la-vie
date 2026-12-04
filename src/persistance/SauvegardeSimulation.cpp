@@ -24,7 +24,7 @@ SauvegardeSimulation::SauvegardeSimulation(const std::string& suffixeMode,
     }
 }
 
-void SauvegardeSimulation::enregistrer(const Simulation& simulation) {
+void SauvegardeSimulation::surMiseAJour(const Simulation& simulation) {
     const int gen = simulation.generation();
     if (gen == derniereGenerationSauvegardee) {
         return;

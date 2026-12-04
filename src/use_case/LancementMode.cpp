@@ -3,6 +3,7 @@
 #include <charconv>
 #include <exception>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -11,6 +12,7 @@
 #include "AffichageGraphique.h"
 #include "LectureFichier.h"
 #include "RegleEvolution.h"
+#include "SauvegardeSimulation.h"
 #include "Simulation.h"
 
 int LancerJeu::executer(int argc, char* argv[]) {
@@ -22,12 +24,12 @@ int LancerJeu::executer(int argc, char* argv[]) {
         }
         // En mode « tous », la console démarre après la fermeture de la fenêtre.
         if (params.mode == "tous" || params.mode == "graphique") {
-            AffichageGraphique affichageGraphique(params.sauvegarderIterations);
-            lancerAvecAffichage(affichageGraphique, params);
+            AffichageGraphique affichageGraphique;
+            lancerAvecAffichage(affichageGraphique, params, "graphique");
         }
         if (params.mode == "tous" || params.mode == "console") {
-            AffichageConsole affichageConsole(500, params.sauvegarderIterations);
-            lancerAvecAffichage(affichageConsole, params);
+            AffichageConsole affichageConsole;
+            lancerAvecAffichage(affichageConsole, params, "console");
         }
     } catch (const std::exception& erreur) {
         // Les erreurs d'arguments, de lecture ou de simulation remontent jusqu'ici.
@@ -37,7 +39,7 @@ int LancerJeu::executer(int argc, char* argv[]) {
     return 0;
 }
 
-void LancerJeu::lancerAvecAffichage(Affichage& affichage, const ParametresSimulation& params) {
+void LancerJeu::lancerAvecAffichage(Affichage& affichage, const ParametresSimulation& params, const std::string& suffixeSauvegarde) {
     Grille grille = lireGrille(params.fichierGrille);
     grille.activerModeTorique(params.torique);
 
@@ -45,6 +47,13 @@ void LancerJeu::lancerAvecAffichage(Affichage& affichage, const ParametresSimula
     // La simulation garde une référence vers regle, créée avant elle dans cette fonction.
     // std::move transmet le tableau de grille à la simulation en évitant une copie supplémentaire.
     Simulation simulation(std::move(grille), regle, params.limiteIterations);
+    
+    std::optional<SauvegardeSimulation> enregistreur;
+    if (params.sauvegarderIterations) {
+        enregistreur.emplace(suffixeSauvegarde);
+        simulation.ajouterObservateur(*enregistreur);
+    }
+    
     affichage.lancer(simulation);
 }
 
