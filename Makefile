@@ -51,7 +51,7 @@ TEST_TARGET := $(BUILD_DIR)/test_jeu$(EXEEXT)
 rwildcard = $(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
 
 SRCS      := $(call rwildcard,$(SRC_DIR),*.cpp)
-CORE_SRCS := $(filter-out $(SRC_DIR)/Main.cpp, $(SRCS))
+CORE_SRCS := $(filter-out $(SRC_DIR)/Main.cpp $(SRC_DIR)/front/sfml/%, $(SRCS))
 TEST_SRCS := $(call rwildcard,$(TEST_DIR),*.cpp)
 
 # Liste tous les sous-dossiers de src/ et génère les drapeaux -Isrc/noyau -Isrc/moteur ...

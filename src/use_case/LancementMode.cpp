@@ -8,15 +8,14 @@
 #include <utility>
 
 #include "Affichage.h"
-#include "AffichageConsole.h"
-#include "AffichageGraphique.h"
+#include "FabriqueAffichage.h"
 #include "GenerateurGrille.h"
 #include "LectureFichier.h"
 #include "RegleEvolution.h"
 #include "SauvegardeSimulation.h"
 #include "Simulation.h"
 
-int LancerJeu::executer(int argc, char* argv[]) {
+int LancerJeu::executer(int argc, char* argv[], const FabriqueAffichage& fabrique) {
     try {
         const ParametresSimulation params = lireOptions(argc, argv);
         if (params.aide) {
@@ -25,12 +24,12 @@ int LancerJeu::executer(int argc, char* argv[]) {
         }
         // En mode « tous », la console démarre après la fermeture de la fenêtre.
         if (params.mode == "tous" || params.mode == "graphique") {
-            AffichageGraphique affichageGraphique;
-            lancerAvecAffichage(affichageGraphique, params, "graphique");
+            auto affichage = fabrique.creer("graphique");
+            lancerAvecAffichage(*affichage, params, "graphique");
         }
         if (params.mode == "tous" || params.mode == "console") {
-            AffichageConsole affichageConsole;
-            lancerAvecAffichage(affichageConsole, params, "console");
+            auto affichage = fabrique.creer("console");
+            lancerAvecAffichage(*affichage, params, "console");
         }
     } catch (const std::exception& erreur) {
         // Les erreurs d'arguments, de lecture ou de simulation remontent jusqu'ici.
@@ -199,7 +198,6 @@ double LancerJeu::lireDensite(const std::string& texte) {
         throw std::invalid_argument("La densité doit être un nombre entre 0.0 et 1.0.");
     }
 }
-
 
 void LancerJeu::afficherAide() {
     std::cout << "Usage : app [graphique|console|tous] [SOURCE] [OPTIONS]\n\n"

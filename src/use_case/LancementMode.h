@@ -5,6 +5,8 @@
 #include "Grille.h"
 
 class Affichage;
+class FabriqueAffichage;
+class RegleEvolution;
 
 enum class SourceGrille {
     Fichier,
@@ -15,7 +17,6 @@ enum class SourceGrille {
 // Regroupe la configuration d'une partie
 struct ParametresSimulation {
     std::string mode = "tous";
-    std::string nomRegle = "conway";
     SourceGrille sourceGrille = SourceGrille::Fichier;
 
     // Utilisé si sourceGrille == SourceGrille::Fichier
@@ -27,6 +28,7 @@ struct ParametresSimulation {
     double densiteVivantes = 0.30;
     double densiteObstacles = 0.0;
 
+    std::string nomRegle = "conway";
     int limiteIterations = 500;
     bool torique = false;
     bool sauvegarderIterations = true;
@@ -39,7 +41,8 @@ public:
     static constexpr int limiteParDefaut = 500;
 
     // Gère les erreurs de lancement et renvoie le code de sortie de l'application.
-    int executer(int argc, char* argv[]);
+    int executer(int argc, char* argv[], const FabriqueAffichage& fabrique);
+
     void lancerAvecAffichage(Affichage& affichage, const ParametresSimulation& params, const std::string& suffixeSauvegarde = "");
 
 private:
