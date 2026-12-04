@@ -18,30 +18,46 @@ Grille lireGrille(const std::string& nomFichier) {
     if (!(fichier >> hauteur >> largeur) || hauteur <= 0 || largeur <= 0) {
         throw std::runtime_error("Les dimensions de la grille sont invalides.");
     }
-
-    // Le constructeur attend la largeur, puis la hauteur.
+    
     Grille grille(largeur, hauteur);
-
-    // Les cellules gardent cette adresse après la fin de la fonction.
-    //static EtatVivante etatVivant;
 
     for (int ligne = 0; ligne < hauteur; ligne++) {
         for (int colonne = 0; colonne < largeur; colonne++) {
             int valeur;
 
-            if (!(fichier >> valeur) || (valeur < 0 && valeur > 3)) {
-                throw std::runtime_error("Il manque une case ou sa valeur est invalide.");
+            if (!(fichier >> valeur)) {
+                if (fichier.eof()) {
+                    // Fin du fichier avant d'avoir rempli la grille
+                    if (colonne == 0) {
+                        throw std::runtime_error("Erreur: grille de depart. Le nombre de lignes ne correspond pas au nombre attendu");
+                    }
+                    else {
+                        throw std::runtime_error("Erreur: grille de depart. Cellule(s) manquante(s), le nombre de cellules ne correspond pas au nombre attendu");
+                    }
+                }
+
+                throw std::runtime_error(
+                    "Erreur: grille de depart. Valeur de cellule illisible : ligne " +
+                    std::to_string(ligne + 1) +
+                    ", colonne " + std::to_string(colonne + 1) + "."
+                );
             }
 
-            // 0 = morte, 1 = vivante, 2 = obstacle mort, 3 = obstacle vivant.
+            if (valeur < 0 || valeur > 3) {
+                throw std::runtime_error(
+                    "Erreur: grille de depart. Valeur de cellule invalide (" + std::to_string(valeur) +
+                    ") : ligne " + std::to_string(ligne + 1) +
+                    ", colonne " + std::to_string(colonne + 1) + "."
+                );
+            }
+
             const bool vivante = (valeur == 1 || valeur == 3);
             const bool obstacle = (valeur == 2 || valeur == 3);
 
-            // Toutes les cellules sont mortes à la création de la grille.
-            // Un 1 dans le fichier rend vivante la cellule correspondante.
             if (vivante) {
                 grille.definirVie(ligne, colonne, true);
             }
+
             if (obstacle) {
                 grille.definirObstacle(ligne, colonne, true);
             }
