@@ -1,9 +1,7 @@
 #include "Simulation.h"
 #include "ObservateurSimulation.h"
 
-#include <array>
 #include <stdexcept>
-#include <string_view>
 #include <utility>
 
 // Copie la grille de départ avant de transférer son contenu à la grille courante.

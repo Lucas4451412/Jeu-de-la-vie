@@ -32,7 +32,7 @@ void AffichageConsole::afficherEnTete(const Simulation& simulation) {
               << " / " << simulation.limite()
               << (simulation.grille().estTorique() ? " [Torique]" : " [Bornee]")
               << '\n';
-};
+}
 
 void AffichageConsole::afficherGrille(const Grille& grille) {
     const char* fondVivant   = "\x1b[102m"; // Vert clair

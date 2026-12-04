@@ -1,9 +1,7 @@
 #include <filesystem>
 #include <iostream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
-#include <vector>
 
 #include "Cellule.h"
 #include "GenerateurGrille.h"
@@ -225,6 +223,77 @@ void testerPersistance() {
     std::filesystem::remove_all(dossierTemp);
 }
 
+// ============================================================================
+// 5. TEST PARAMETRE (Grille attendue apres N iterations)
+// ============================================================================
+bool grillesIdentiques(const Grille& a, const Grille& b) {
+    if (a.getLargeur() != b.getLargeur() || a.getHauteur() != b.getHauteur()) {
+        return false;
+    }
+    for (int ligne = 0; ligne < a.getHauteur(); ++ligne) {
+        for (int colonne = 0; colonne < a.getLargeur(); ++colonne) {
+            const Cellule& ca = a.getCellule(ligne, colonne);
+            const Cellule& cb = b.getCellule(ligne, colonne);
+            if (ca.estVivante() != cb.estVivante() || ca.estObstacle() != cb.estObstacle()) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// Vérifie l'état de la grille après un nombre arbitraire d'itérations par rapport à une grille attendue.
+void verifierEvolution(Grille grille, const Grille& grilleAttendue, int iterations, const RegleEvolution& regle) {
+    for (int i = 0; i < iterations; ++i) {
+        grille.evoluer(regle);
+    }
+    VERIFIER(grillesIdentiques(grille, grilleAttendue));
+}
+
+void testerEvolutionParametree() {
+    RegleConway conway;
+
+    // 1. Clignotant 3x3 (0, 1, 2 et 17 iterations)
+    Grille grilleHorizontale(3, 3);
+    grilleHorizontale.definirVie(1, 0, true);
+    grilleHorizontale.definirVie(1, 1, true);
+    grilleHorizontale.definirVie(1, 2, true);
+
+    Grille grilleVerticale(3, 3);
+    grilleVerticale.definirVie(0, 1, true);
+    grilleVerticale.definirVie(1, 1, true);
+    grilleVerticale.definirVie(2, 1, true);
+
+    verifierEvolution(grilleHorizontale, grilleHorizontale, 0, conway);
+    verifierEvolution(grilleHorizontale, grilleVerticale, 1, conway);
+    verifierEvolution(grilleHorizontale, grilleHorizontale, 2, conway);
+    verifierEvolution(grilleHorizontale, grilleVerticale, 17, conway);
+
+    // 2. Bloc stable 4x4 apres 10 iterations
+    Grille bloc(4, 4);
+    bloc.definirVie(1, 1, true);
+    bloc.definirVie(1, 2, true);
+    bloc.definirVie(2, 1, true);
+    bloc.definirVie(2, 2, true);
+    verifierEvolution(bloc, bloc, 10, conway);
+
+    // 3. Planeur sur grille 6x6 decale de (+1, +1) apres 4 iterations
+    Grille planeurDepart(6, 6);
+    planeurDepart.definirVie(0, 1, true);
+    planeurDepart.definirVie(1, 2, true);
+    planeurDepart.definirVie(2, 0, true);
+    planeurDepart.definirVie(2, 1, true);
+    planeurDepart.definirVie(2, 2, true);
+
+    Grille planeurAttendu(6, 6);
+    planeurAttendu.definirVie(1, 2, true);
+    planeurAttendu.definirVie(2, 3, true);
+    planeurAttendu.definirVie(3, 1, true);
+    planeurAttendu.definirVie(3, 2, true);
+    planeurAttendu.definirVie(3, 3, true);
+    verifierEvolution(planeurDepart, planeurAttendu, 4, conway);
+}
+
 } // namespace
 
 int main() {
@@ -234,6 +303,7 @@ int main() {
     testerServices();
     testerUseCase();
     testerPersistance();
+    testerEvolutionParametree();
 
     std::cout << "Resultat : " << testsReussis << " reussi(s), "
               << testsEchoues << " echoue(s).\n";

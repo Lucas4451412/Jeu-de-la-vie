@@ -48,7 +48,7 @@ public:
 
 private:
     static Grille preparerGrille(const ParametresSimulation& params);
-    std::unique_ptr<RegleEvolution> preparerRegle(const std::string& nomRegle);
+    static std::unique_ptr<RegleEvolution> preparerRegle(const std::string& nomRegle);
     static ParametresSimulation lireOptions(int argc, char* argv[]);
     static int lireEntierPositif(const std::string& texte, const std::string& nomParametre, bool autoriserZero = false);
     static double lireDensite(const std::string& texte);

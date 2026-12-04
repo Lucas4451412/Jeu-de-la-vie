@@ -2,7 +2,6 @@
 
 #include <exception>
 #include <iostream>
-#include <limits>
 #include <vector>
 
 #include "GestionPresets.h"

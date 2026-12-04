@@ -7,7 +7,7 @@ public:
     virtual bool estVivante() const = 0;
 
     // Permet de détruire correctement un état via un pointeur EtatCellule.
-    virtual ~EtatCellule() {}
+    virtual ~EtatCellule() = default;
 };
 
 // Représente une cellule de la grille et permet de gérer son état.

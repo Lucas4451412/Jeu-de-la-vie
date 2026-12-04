@@ -1,7 +1,6 @@
 #include "LectureFichier.h"
 
 #include <fstream>
-//#include <iostream>
 #include <stdexcept>
 
 Grille lireGrille(const std::string& nomFichier) {
