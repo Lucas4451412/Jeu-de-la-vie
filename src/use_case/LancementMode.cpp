@@ -10,6 +10,7 @@
 #include "Affichage.h"
 #include "AffichageConsole.h"
 #include "AffichageGraphique.h"
+#include "GenerateurGrille.h"
 #include "LectureFichier.h"
 #include "RegleEvolution.h"
 #include "SauvegardeSimulation.h"
@@ -39,8 +40,24 @@ int LancerJeu::executer(int argc, char* argv[]) {
     return 0;
 }
 
+Grille LancerJeu::preparerGrille(const ParametresSimulation& params) {
+    switch (params.sourceGrille) {
+        case SourceGrille::Fichier:
+            return lireGrille(params.fichierGrille);
+
+        case SourceGrille::Aleatoire:
+            return GenerateurGrille::creerAleatoire(
+                params.largeur, params.hauteur, params.densiteVivantes, params.densiteObstacles
+            );
+
+        case SourceGrille::Vide:
+            return GenerateurGrille::creerVide(params.largeur, params.hauteur);
+    }
+    throw std::logic_error("Source de grille inconnue.");
+}
+
 void LancerJeu::lancerAvecAffichage(Affichage& affichage, const ParametresSimulation& params, const std::string& suffixeSauvegarde) {
-    Grille grille = lireGrille(params.fichierGrille);
+    Grille grille = preparerGrille(params);
     grille.activerModeTorique(params.torique);
 
     RegleConway regle;
@@ -76,8 +93,9 @@ ParametresSimulation LancerJeu::lireOptions(int argc, char* argv[]) {
     params.mode = mode;
 
     // Les arguments suivants peuvent préciser un fichier et une limite, dans les deux ordres.
-    bool fichierFourni = false;
+    bool sourceDefinie = false;
     bool limiteFournie = false;
+
     for (int i = 2; i < argc; i++) {
         const std::string argument = argv[i];
         if (argument == "--iterations") {
@@ -86,38 +104,83 @@ ParametresSimulation LancerJeu::lireOptions(int argc, char* argv[]) {
             }
             // L'argument suivant est la valeur de l'option. On le consomme dans ce tour.
             i++;
-            params.limiteIterations = lireLimiteIterations(argv[i]);
+            params.limiteIterations = lireEntierPositif(argv[i], "la limite", true);
             limiteFournie = true;
         } else if (argument == "--torique") {
             params.torique = true;
         } else if (argument == "--no-save") {
             params.sauvegarderIterations = false;
-        } else if (fichierFourni) {
-            throw std::invalid_argument("Indique un seul fichier de grille. Utilise --help pour l'aide.");
+        } else if (argument == "--random") {
+            if (sourceDefinie || i + 2 >= argc) {
+                throw std::invalid_argument("Usage : --random <largeur> <hauteur> [densite]");
+            }
+            params.sourceGrille = SourceGrille::Aleatoire;
+            params.largeur = lireEntierPositif(argv[++i], "la largeur");
+            params.hauteur = lireEntierPositif(argv[++i], "la hauteur");
+            sourceDefinie = true;
+
+            // Densité optionnelle juste après la hauteur (si l'argument suivant ne commence pas par '-')
+            if (i + 1 < argc && argv[i + 1][0] != '-') {
+                params.densiteVivantes = lireDensite(argv[++i]);
+            }
+        } else if (argument == "--vide") {
+            if (sourceDefinie || i + 2 >= argc) {
+                throw std::invalid_argument("Usage : --vide <largeur> <hauteur>");
+            }
+            params.sourceGrille = SourceGrille::Vide;
+            params.largeur = lireEntierPositif(argv[++i], "la largeur");
+            params.hauteur = lireEntierPositif(argv[++i], "la hauteur");
+            sourceDefinie = true;
+        } else if (sourceDefinie) {
+            throw std::invalid_argument("Une seule source de grille est autorisée (fichier, --random ou --vide).");
         } else {
+            params.sourceGrille = SourceGrille::Fichier;
             params.fichierGrille = argument;
-            fichierFourni = true;
+            sourceDefinie = true;
         }
     }
     return params;
 }
 
-int LancerJeu::lireLimiteIterations(const std::string& texte) {
-    int limite = 0;
+int LancerJeu::lireEntierPositif(const std::string& texte, const std::string& nomParametre, bool autoriserZero) {
+    int valeur = 0;
     // from_chars lit les caractères entre le début du texte et la borne de fin exclue.
     const char* debut = texte.data();
     const char* fin = debut + texte.size();
-    const auto conversion = std::from_chars(debut, fin, limite);
+    const auto conversion = std::from_chars(debut, fin, valeur);
     // La lecture doit réussir et atteindre la fin. Ainsi, «12abc» est refusé.
     const bool nombreComplet = conversion.ec == std::errc{} && conversion.ptr == fin;
-    if (!nombreComplet || limite < 0) {
+    const int minimum = autoriserZero ? 0 : 1;
+    if (!nombreComplet || valeur < minimum) {
         throw std::invalid_argument("La limite doit être un entier positif ou nul.");
     }
-    return limite;
+    return valeur;
 }
 
+double LancerJeu::lireDensite(const std::string& texte) {
+    try {
+        std::size_t pos = 0;
+        const double valeur = std::stod(texte, &pos);
+        if (pos != texte.size() || valeur < 0.0 || valeur > 1.0) {
+            throw std::invalid_argument("La densité doit être un nombre entre 0.0 et 1.0.");
+        }
+        return valeur;
+    } catch (const std::invalid_argument&) {
+        throw;
+    } catch (const std::exception&) {
+        throw std::invalid_argument("La densité doit être un nombre entre 0.0 et 1.0.");
+    }
+}
+
+
 void LancerJeu::afficherAide() {
-    std::cout << "app [graphique|console|tous] [fichier] [--iterations N] [--torique] [--no-save]\n"
-              << "Par défaut : grilles/grille.txt, limite de " << limiteParDefaut
-              << " générations, grille bornée, sauvegarde dans le dossier out.\n";
+    std::cout << "Usage : app [graphique|console|tous] [SOURCE] [OPTIONS]\n\n"
+              << "Sources de grille (une seule au choix, défaut : grilles/grille.txt) :\n"
+              << "  <fichier>                     Charge une grille depuis un fichier\n"
+              << "  --random <L> <H> [densite]    Génère une grille aléatoire (densité défaut: 0.3)\n"
+              << "  --vide <L> <H>                Génère une grille vierge (idéal pour éditer en graphique)\n\n"
+              << "Options :\n"
+              << "  --iterations <N>              Limite de générations (défaut: " << limiteParDefaut << ")\n"
+              << "  --torique                     Relie les bords opposés de la grille\n"
+              << "  --no-save                     Désactive l'enregistrement dans out/\n";
 }
