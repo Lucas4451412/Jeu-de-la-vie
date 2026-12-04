@@ -16,6 +16,7 @@ enum class SourceGrille {
 
 // Regroupe la configuration d'une partie
 struct ParametresSimulation {
+    bool ouvrirMenu = false;
     std::string mode = "tous";
     SourceGrille sourceGrille = SourceGrille::Fichier;
 

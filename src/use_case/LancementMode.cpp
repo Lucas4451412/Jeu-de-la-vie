@@ -9,6 +9,7 @@
 
 #include "Affichage.h"
 #include "FabriqueAffichage.h"
+#include "MenuConfiguration.h"
 #include "GenerateurGrille.h"
 #include "LectureFichier.h"
 #include "RegleEvolution.h"
@@ -17,11 +18,16 @@
 
 int LancerJeu::executer(int argc, char* argv[], const FabriqueAffichage& fabrique) {
     try {
-        const ParametresSimulation params = lireOptions(argc, argv);
+        ParametresSimulation params = lireOptions(argc, argv);
         if (params.aide) {
             afficherAide();
             return 0;
         }
+        if (params.ouvrirMenu) {
+            auto menu = fabrique.creerMenu();
+            if (!menu->configurer(params)) { return 0; } // Le user a quitté depuis le menu
+        }
+
         // En mode « tous », la console démarre après la fermeture de la fenêtre.
         if (params.mode == "tous" || params.mode == "graphique") {
             auto affichage = fabrique.creer("graphique");
@@ -30,6 +36,10 @@ int LancerJeu::executer(int argc, char* argv[], const FabriqueAffichage& fabriqu
         if (params.mode == "tous" || params.mode == "console") {
             auto affichage = fabrique.creer("console");
             lancerAvecAffichage(*affichage, params, "console");
+        }
+        if (params.ouvrirMenu) {
+            std::cout << "\nAppuie sur Entree pour fermer la fenetre...";
+            std::cin.get();
         }
     } catch (const std::exception& erreur) {
         // Les erreurs d'arguments, de lecture ou de simulation remontent jusqu'ici.
@@ -90,6 +100,7 @@ ParametresSimulation LancerJeu::lireOptions(int argc, char* argv[]) {
     ParametresSimulation params;
     // argv[0] est le nom du programme. Le mode, s'il est donné, est dans argv[1].
     if (argc < 2) {
+        params.ouvrirMenu = true;
         return params;
     }
 
@@ -153,6 +164,9 @@ ParametresSimulation LancerJeu::lireOptions(int argc, char* argv[]) {
             params.largeur = lireEntierPositif(argv[++i], "la largeur");
             params.hauteur = lireEntierPositif(argv[++i], "la hauteur");
             sourceDefinie = true;
+        }
+        else if (argument == "--menu") {
+            params.ouvrirMenu = true;
         } 
         else if (argument[0] == '-') {
             throw std::invalid_argument("Option inconnue : " + argument + ". Utilise --help pour l'aide.");
