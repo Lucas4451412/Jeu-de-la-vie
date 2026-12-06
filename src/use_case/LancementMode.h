@@ -21,7 +21,7 @@ struct ParametresSimulation {
     SourceGrille sourceGrille = SourceGrille::Fichier;
 
     // Utilisé si sourceGrille == SourceGrille::Fichier
-    std::string fichierGrille = "grilles/grille.txt";
+    std::string fichierGrille = "grilles/pulsar.txt";
 
     // Utilisé si sourceGrille == SourceGrille::Aleatoire ou Vide
     int largeur = 20;

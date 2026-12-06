@@ -215,7 +215,7 @@ double LancerJeu::lireDensite(const std::string& texte) {
 
 void LancerJeu::afficherAide() {
     std::cout << "Usage : app [graphique|console|tous] [SOURCE] [OPTIONS]\n\n"
-              << "Sources de grille (une seule au choix, défaut : grilles/grille.txt) :\n"
+              << "Sources de grille (une seule au choix, défaut : grilles/pulsar.txt) :\n"
               << "  <fichier>                     Charge une grille depuis un fichier\n"
               << "  --random <L> <H> [densite]    Génère une grille aléatoire (densité défaut: 0.3)\n"
               << "  --vide <L> <H>                Génère une grille vierge (idéal pour éditer en graphique)\n\n"

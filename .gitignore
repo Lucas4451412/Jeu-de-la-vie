@@ -1,5 +1,6 @@
 # Dossier de compilation généré par le Makefile
 build/
+release/
 
 # Fichiers compilés et exécutables (Linux & Windows)
 *.o

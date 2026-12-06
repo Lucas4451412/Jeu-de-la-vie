@@ -18,12 +18,13 @@ ifeq ($(OS),Windows_NT)
         CXX := "$(MINGW_BIN)/g++.exe"
     endif
 
-    ifneq ($(findstring mingw,$(MAKE_HOST)),)
+    # Détecte si on est sous MSYS2/Git Bash (MSYSTEM défini) ou sous Windows CMD natif
+    ifdef MSYSTEM
+        export PATH := $(shell cygpath -u "$(MINGW_BIN)"):$(shell cygpath -u "$(SFML_DIR)/bin"):$(PATH)
+    else
         SHELL := cmd.exe
         WINDOWS_CMD := 1
         export PATH := $(MINGW_BIN);$(SFML_DIR)/bin;$(PATH)
-    else
-        export PATH := $(shell cygpath -u "$(MINGW_BIN)"):$(shell cygpath -u "$(SFML_DIR)/bin"):$(PATH)
     endif
 else
     CXX ?= g++
@@ -117,3 +118,27 @@ else
 endif
 
 -include $(DEPS)
+
+# ==============================================================================
+# CRÉATION DU PACKAGE DE DISTRIBUTION (RELEASE WINDOWS)
+# ==============================================================================
+RELEASE_DIR := release
+
+release: all
+ifeq ($(WINDOWS_CMD),1)
+	@if exist "$(RELEASE_DIR)" rmdir /s /q "$(RELEASE_DIR)"
+	@mkdir "$(RELEASE_DIR)\build"
+	@copy /Y "$(subst /,\,$(TARGET))" "$(RELEASE_DIR)\build\" >nul
+	@copy /Y "$(subst /,\,$(SFML_DIR))\bin\sfml-graphics-2.dll" "$(RELEASE_DIR)\build\" >nul
+	@copy /Y "$(subst /,\,$(SFML_DIR))\bin\sfml-window-2.dll" "$(RELEASE_DIR)\build\" >nul
+	@copy /Y "$(subst /,\,$(SFML_DIR))\bin\sfml-system-2.dll" "$(RELEASE_DIR)\build\" >nul
+	@copy /Y "$(subst /,\,$(MINGW_BIN))\libgcc_s_seh-1.dll" "$(RELEASE_DIR)\build\" >nul
+	@copy /Y "$(subst /,\,$(MINGW_BIN))\libstdc++-6.dll" "$(RELEASE_DIR)\build\" >nul
+	@copy /Y "$(subst /,\,$(MINGW_BIN))\libwinpthread-1.dll" "$(RELEASE_DIR)\build\" >nul
+	@copy /Y "jeu-de-la-vie.bat" "$(RELEASE_DIR)\" >nul
+	@if exist "assets" xcopy /E /I /Y "assets" "$(RELEASE_DIR)\assets\" >nul
+	@if exist "grilles" xcopy /E /I /Y "grilles" "$(RELEASE_DIR)\grilles\" >nul
+	@echo Package pret dans le dossier $(RELEASE_DIR)\ 
+else
+	@echo La cible 'release' est configuree pour Windows CMD.
+endif
