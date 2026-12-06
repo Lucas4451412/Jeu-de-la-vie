@@ -1,0 +1,94 @@
+sequenceDiagram
+    autonumber
+    title Affichage console
+
+    actor Utilisateur
+    participant Main
+    participant LancerJeu
+    participant FabriqueAffichage
+    participant MenuConfigurationConsole
+    participant AffichageConsole
+    participant GenerateurGrille
+    participant LectureFichier
+    participant RegleEvolution
+    participant Simulation
+    participant Grille
+    participant SauvegardeSimulation
+
+    Utilisateur->>Main: lance l'application
+    Main->>LancerJeu: executer(argc, argv, fabrique)
+
+    alt Aucun argument / option --menu
+        LancerJeu->>FabriqueAffichage: creerMenu()
+        FabriqueAffichage-->>LancerJeu: MenuConfigurationConsole
+        LancerJeu->>MenuConfigurationConsole: configurer(params)
+        MenuConfigurationConsole-->>Utilisateur: affiche les options et les presets
+        Utilisateur-->>MenuConfigurationConsole: choisit la configuration
+        MenuConfigurationConsole-->>LancerJeu: params valides ou quitter
+    end
+
+    LancerJeu->>FabriqueAffichage: creer("console")
+    FabriqueAffichage-->>LancerJeu: AffichageConsole
+    LancerJeu->>LancerJeu: lancerAvecAffichage(affichage, params)
+    alt Source fichier
+        LancerJeu->>LectureFichier: lireGrille(fichier)
+        LectureFichier-->>LancerJeu: Grille
+    else Source aléatoire
+        LancerJeu->>GenerateurGrille: creerAleatoire(...)
+        GenerateurGrille-->>LancerJeu: Grille
+    else Source vide
+        LancerJeu->>GenerateurGrille: creerVide(...)
+        GenerateurGrille-->>LancerJeu: Grille
+    end
+
+    LancerJeu->>RegleEvolution: preparerRegle(nomRegle)
+    RegleEvolution-->>LancerJeu: instance de la règle
+    LancerJeu->>Simulation: creer(Grille, RegleEvolution, limite)
+    Simulation-->>LancerJeu: simulation initialisée
+
+    opt Sauvegarde activée
+        LancerJeu->>SauvegardeSimulation: creer(suffixe "console")
+        LancerJeu->>Simulation: ajouterObservateur(sauvegarde)
+        Simulation->>SauvegardeSimulation: surMiseAJour(simulation)
+        SauvegardeSimulation->>Simulation: grille(), generation()
+        SauvegardeSimulation->>SauvegardeSimulation: ecrireGrille(gen_XXXX.txt)
+    end
+
+    LancerJeu->>AffichageConsole: lancer(simulation)
+
+    AffichageConsole->>Simulation: etat()
+    AffichageConsole->>Simulation: generation(), limite(), grille()
+    AffichageConsole->>AffichageConsole: afficherEnTete(simulation)
+    AffichageConsole->>AffichageConsole: afficherGrille(grille)
+
+    loop Tant que simulation est EnCours
+        AffichageConsole->>AffichageConsole: attendre delaiMs
+        AffichageConsole->>Simulation: avancer()
+        Simulation->>Grille: evoluer(regle)
+        Grille->>RegleEvolution: determinerEtatSuivant(...)
+        RegleEvolution-->>Grille: nouvel état
+        Grille-->>Simulation: aChange
+
+        alt Grille stable
+            Simulation->>Simulation: Etat = Stable
+        else Génération suivante
+            Simulation->>Simulation: reactiverSiPossible()
+        end
+
+        opt Observateurs enregistrés
+            Simulation->>SauvegardeSimulation: surMiseAJour(simulation)
+            SauvegardeSimulation->>Simulation: grille(), generation()
+            SauvegardeSimulation->>SauvegardeSimulation: ecrireGrille(gen_XXXX.txt)
+        end
+
+        AffichageConsole->>Simulation: generation(), limite(), grille()
+        AffichageConsole->>AffichageConsole: afficherEnTete(simulation)
+        AffichageConsole->>AffichageConsole: afficherGrille(grille)
+        AffichageConsole->>Simulation: etat()
+    end
+
+    AffichageConsole->>Simulation: etat()
+    AffichageConsole->>AffichageConsole: afficherFin(simulation)
+    AffichageConsole-->>LancerJeu: retour
+    LancerJeu-->>Main: code de retour
+    Main-->>Utilisateur: affiche le résultat dans le terminal

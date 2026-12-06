@@ -1,0 +1,281 @@
+classDiagram
+direction LR
+
+namespace business {
+    class Cellule {
+        -etat: EtatCellule (pointeur)
+        -bool obstacle
+        +estVivante() bool
+        +definirEtat(EtatCellule) void
+        +estObstacle() bool
+        +definirObstacle(bool) void
+    }
+
+    class EtatCellule {
+        <<abstract>>
+        +estVivante() bool
+    }
+
+    class EtatVivante {
+        +estVivante() bool
+    }
+
+    class EtatMorte {
+        +estVivante() bool
+    }
+
+    class Grille {
+        -bool torique
+        -int largeur
+        -int hauteur
+        -vector~vector~Cellule~~ cellules
+        -compterVoisinsVivants(int, int) int
+        +Grille()
+        +Grille(int, int)
+        +activerModeTorique(bool) void
+        +estTorique() bool
+        +getLargeur() int
+        +getHauteur() int
+        +positionValide(int, int) bool
+        +getCellule(int, int) Cellule
+        +definirEtatCellule(int, int, EtatCellule) bool
+        +definirVie(int, int, bool) bool
+        +definirObstacle(int, int, bool) bool
+        +evoluer(RegleEvolution) bool
+    }
+
+    class Motif {
+        -string nom
+        -vector~string~ lignes
+        -int largeur
+        +getNom() string
+        +getHauteur() int
+        +getLargeur() int
+        +estVivante(int, int) bool
+        +planeur() Motif
+        +clignotant() Motif
+        +bloc() Motif
+    }
+}
+
+namespace services {
+    class RegleEvolution {
+        <<abstract>>
+        +determinerEtatSuivant(bool, int) bool
+        +nom() string
+    }
+
+    class RegleConway {
+        +determinerEtatSuivant(bool, int) bool
+        +nom() string
+    }
+
+    class ReglePersonnalisee {
+        -string nomRegle
+        -vector~int~ naissance
+        -vector~int~ survie
+        +determinerEtatSuivant(bool, int) bool
+        +nom() string
+        +conway() ReglePersonnalisee
+        +highLife() ReglePersonnalisee
+        +dayAndNight() ReglePersonnalisee
+    }
+
+    class GenerateurGrille {
+        +creerVide(int, int) Grille
+        +creerAleatoire(int, int, double, double, optional~unsigned int~) Grille
+    }
+}
+
+namespace use_case {
+    class Simulation {
+        -EtatSimulation etatCourant
+        -Grille grilleInitiale
+        -Grille grilleCourante
+        -RegleEvolution& regle
+        -int limiteGenerations
+        -int nombreGenerations
+        -vector~ObservateurSimulation~ observateurs
+        +ajouterObservateur(ObservateurSimulation&) void
+        +avancer() void
+        +redemarrer() void
+        +grille() Grille
+        +regleActive() RegleEvolution
+        +generation() int
+        +limite() int
+        +etat() Etat
+        +basculerCellule(int, int) bool
+        +basculerObstacle(int, int) bool
+        +basculerModeTorique() void
+        +placerMotif(Motif, int, int) bool
+    }
+
+    class EtatSimulation {
+        <<enumeration>>
+        EnCours
+        Stable
+        LimiteAtteinte
+    }
+
+    class ObservateurSimulation {
+        <<interface>>
+        +surMiseAJour(Simulation) void
+    }
+
+    class MenuConfiguration {
+        <<interface>>
+        +configurer(ParametresSimulation&) bool
+    }
+
+    class ParametresSimulation {
+        +bool ouvrirMenu
+        +string mode
+        +SourceGrille sourceGrille
+        +string fichierGrille
+        +int largeur
+        +int hauteur
+        +double densiteVivantes
+        +double densiteObstacles
+        +string nomRegle
+        +int limiteIterations
+        +bool torique
+        +bool sauvegarderIterations
+        +bool aide
+    }
+
+    class SourceGrille {
+        <<enumeration>>
+        Fichier
+        Aleatoire
+        Vide
+    }
+
+    class FabriqueAffichage {
+        <<interface>>
+        +creer(string) Affichage
+        +creerMenu() MenuConfiguration
+    }
+
+    class LancerJeu {
+        +executer(int, char[], FabriqueAffichage) int
+        +lancerAvecAffichage(Affichage, ParametresSimulation, string) void
+        -preparerGrille(ParametresSimulation) Grille
+        -preparerRegle(string) unique_ptr~RegleEvolution~
+        -lireOptions(int, char[]) ParametresSimulation
+    }
+}
+
+namespace front {
+    class Affichage {
+        <<interface>>
+        +lancer(Simulation) void
+    }
+
+    class FabriqueAffichageApp {
+        +creer(string) Affichage
+        +creerMenu() MenuConfiguration
+    }
+
+    class AffichageConsole {
+        -int delaiMs
+        +lancer(Simulation&) void
+    }
+
+    class MenuConfigurationConsole {
+        +configurer(ParametresSimulation&) bool
+    }
+
+    class AffichageGraphique {
+        -bool enPause
+        -int delaiMs
+        -wstring message
+        +lancer(Simulation&) void
+    }
+
+    class VueGrille {
+        -int largeur
+        -int hauteur
+        -float tailleCase
+        -size_t vivantes
+        +actualiser(Grille&) void
+        +dessiner(RenderTarget&, Vector2f) void
+        +celluleAuPoint(Vector2f) optional~Vector2i~
+        +nombreVivantes() size_t
+    }
+
+    class PanneauCommandes {
+        -Font police
+        -bool disponible
+        +estDisponible() bool
+        +dessiner(RenderTarget&, Simulation&, size_t, int, bool, wstring&) void
+    }
+}
+
+namespace persistance {
+    class GestionPresets {
+        -path dossier
+        +sauvegarder(string, ParametresSimulation&) void
+        +charger(string) ParametresSimulation
+        +listerPresets() vector~string~
+        +listerGrilles(path) vector~string~
+    }
+
+    class SauvegardeSimulation {
+        -path dossierExecution
+        -int derniereGenerationSauvegardee
+        +surMiseAJour(Simulation&) void
+        +dossierSortie() path
+    }
+
+    class LectureFichier {
+        <<fonctions libres>>
+        +lireGrille(string) Grille
+        +ecrireGrille(string, Grille&) void
+    }
+}
+
+EtatCellule <|-- EtatVivante
+EtatCellule <|-- EtatMorte
+RegleEvolution <|-- RegleConway
+RegleEvolution <|-- ReglePersonnalisee
+Affichage <|.. AffichageConsole
+Affichage <|.. AffichageGraphique
+MenuConfiguration <|.. MenuConfigurationConsole
+FabriqueAffichage <|.. FabriqueAffichageApp
+ObservateurSimulation <|.. SauvegardeSimulation
+
+Grille "1" *-- "1..*" Cellule : cellules
+Cellule --> "1" EtatCellule : etat
+Grille ..> RegleEvolution : applique
+Simulation "1" *-- "2" Grille : grilleInitiale / grilleCourante
+Simulation --> "1" RegleEvolution : regle
+Simulation o-- "0..*" ObservateurSimulation : observateurs
+Simulation ..> Motif : place
+Simulation ..> EtatSimulation : état courant
+ParametresSimulation --> SourceGrille : source
+MenuConfiguration ..> ParametresSimulation : configure
+LancerJeu ..> FabriqueAffichage : crée les interfaces
+LancerJeu ..> Affichage : lance
+LancerJeu ..> ParametresSimulation : configure le lancement
+LancerJeu ..> GenerateurGrille : crée une grille
+LancerJeu ..> LectureFichier : charge une grille
+LancerJeu ..> RegleEvolution : choisit une règle
+LancerJeu ..> Simulation : construit
+LancerJeu ..> SauvegardeSimulation : configure l'enregistrement
+FabriqueAffichageApp ..> AffichageConsole : crée
+FabriqueAffichageApp ..> AffichageGraphique : crée
+FabriqueAffichageApp ..> MenuConfigurationConsole : crée
+AffichageConsole ..> Simulation : pilote
+AffichageGraphique ..> Simulation : pilote
+AffichageGraphique ..> VueGrille : utilise
+AffichageGraphique ..> PanneauCommandes : utilise
+VueGrille ..> Grille : affiche
+PanneauCommandes ..> Grille : consulte
+PanneauCommandes ..> Simulation : consulte
+MenuConfigurationConsole ..> GestionPresets : gère les presets
+GestionPresets ..> ParametresSimulation : lit / écrit
+SauvegardeSimulation ..> Simulation : observe
+SauvegardeSimulation ..> LectureFichier : écrit les grilles
+
+%% Les constantes de disposition sont définies dans un namespace, pas une classe.
+%% main() dans Main.cpp est une fonction libre, pas une classe.

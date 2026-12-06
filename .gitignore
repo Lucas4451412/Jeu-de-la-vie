@@ -19,7 +19,5 @@ execution.txt
 .DS_Store
 Thumbs.db
 
-# Grille
-grille.txt
-/Grille
+# Dossier de sortie d'execution
 /out
